@@ -1,0 +1,2396 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>未连接到朋友圈</title>
+  <style>
+    :root {
+      --bg-color: #ffffff;
+      --heading-color: #202124;
+      --text-color: #3c4043;
+      --error-code-color: #80868b;
+      --link-color: #1a73e8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      transition: filter 0.6s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+      overflow-x: hidden;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    html.inverted { background: #000; }
+    body.inverted {
+      filter: invert(1) hue-rotate(180deg);
+      background-color: #fff;
+    }
+
+    .interstitial-wrapper {
+      max-width: 600px;
+      width: 100%;
+      margin: clamp(28px, 12vh, 110px) auto 0;
+      padding: 0 20px 48px;
+      position: relative;
+    }
+
+    .runner-container {
+      width: 100%;
+      max-width: 600px;
+      aspect-ratio: 600 / 160;
+      height: auto;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .runner-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #main-content {
+      margin-top: 28px;
+      user-select: text;
+    }
+
+    h1 {
+      margin: 0 0 16px 0;
+      font-size: 28px;
+      font-weight: 500;
+      line-height: 1.25;
+      color: var(--heading-color);
+      letter-spacing: 0.5px;
+    }
+
+    .suggestions-title {
+      margin: 0 0 8px 0;
+      font-size: 15px;
+      font-weight: 400;
+      color: var(--heading-color);
+      line-height: 1.5;
+    }
+
+    .suggestions-list {
+      margin: 0 0 22px 0;
+      padding-left: 30px;
+      font-size: 13.5px;
+      line-height: 1.68;
+      color: var(--text-color);
+    }
+
+    .suggestions-list li {
+      margin-bottom: 1px;
+    }
+
+    .suggestions-list li::marker {
+      color: var(--heading-color);
+      font-size: 11px;
+    }
+
+    .suggestions-list a {
+      color: var(--link-color);
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .suggestions-list a:hover {
+      text-decoration: underline;
+    }
+
+    .suggestions-list a:focus-visible {
+      outline: 2px solid var(--link-color);
+      outline-offset: 2px;
+      border-radius: 2px;
+    }
+
+    .error-code {
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--error-code-color);
+      letter-spacing: 0.045em;
+      text-transform: uppercase;
+    }
+
+    @media (max-width: 640px) {
+      .interstitial-wrapper {
+        margin-top: 6vh;
+        padding: 0 20px 32px;
+      }
+      #main-content {
+        margin-top: 20px;
+      }
+      h1 {
+        font-size: 23px;
+        margin-bottom: 12px;
+      }
+      .suggestions-title {
+        font-size: 14px;
+      }
+      .suggestions-list {
+        padding-left: 24px;
+        font-size: 13px;
+        margin-bottom: 18px;
+      }
+      .error-code {
+        font-size: 11px;
+        word-break: break-all;
+      }
+    }
+
+    @media (max-height: 520px) and (orientation: landscape) {
+      .interstitial-wrapper {
+        margin-top: 12px;
+        padding-bottom: 20px;
+      }
+      #main-content {
+        margin-top: 12px;
+      }
+      h1 {
+        font-size: 20px;
+        margin-bottom: 8px;
+      }
+    }
+    .settings {
+      display:flex; flex-wrap:wrap; align-items:center; gap:4px 20px;
+      margin-top:18px; font-size:12px; color:#686e74; user-select:none;
+      font-variant-numeric:tabular-nums;
+    }
+    .settings [hidden], .settings[hidden] { display:none; }
+    .settings button {
+      border:0; background:none; color:inherit; font:inherit;
+      cursor:pointer; padding:0; min-height:38px;
+    }
+    .settings button:focus-visible { outline:2px solid var(--link-color); outline-offset:2px; }
+    .speed, .record { display:flex; align-items:center; gap:10px; }
+    .dial {
+      display:flex; position:relative; padding:3px; border-radius:24px;
+      background:#f1f3f4; touch-action:none; -webkit-touch-callout:none;
+    }
+    .dial button { width:46px; min-height:32px; border-radius:19px; touch-action:none; }
+    .dial button:nth-child(2) { width:54px; }
+    .dial button[aria-pressed=true] {
+      background:white; color:#202124; font-weight:600; box-shadow:0 1px 3px #20212426;
+    }
+    .settings .clear { text-decoration:underline; text-underline-offset:3px; }
+    .settings .clear:disabled { color:#979ca1; cursor:default; text-decoration:none; }
+    .settings button:enabled:hover { color:#1a73e8; }
+    .hint { margin:5px 0 0; color:#777d82; font-size:11px; }
+    .wheel {
+      position:absolute; bottom:calc(100% + 8px); left:50%; transform:translateX(-50%);
+      width:194px; padding:8px 10px; border-radius:13px; background:#303134;
+      color:white; text-align:center; font-size:15px; pointer-events:none;
+      box-shadow:0 3px 12px #20212424;
+    }
+    .ticks {
+      height:18px; margin-top:5px;
+      background:repeating-linear-gradient(90deg,#fff 0 1px,transparent 1px 40px) bottom,
+        repeating-linear-gradient(90deg,#aaa 0 1px,transparent 1px 8px) bottom;
+      background-size:100% 14px,100% 8px; background-repeat:repeat-x;
+      mask-image:linear-gradient(90deg,transparent,#000 25% 75%,transparent);
+    }
+    .ticks::after { content:''; display:block; margin:auto; width:3px; height:100%; background:#ffce60; }
+    #controls:not([hidden]) {
+      display:flex; align-items:flex-start; justify-content:space-between;
+      gap:8px; flex-wrap:wrap; margin:4px 0 -8px;
+    }
+    #controls .settings { margin:3px 0 0; }
+    #controls .record { display:none; }
+    #pause {
+      order:1; margin-left:auto; min-height:44px; padding:0 10px;
+      border:0; border-radius:22px; color:#53585d; background:#f1f3f4;
+      font-family:inherit; font-size:13px; cursor:pointer;
+      display:flex; align-items:center; gap:7px;
+    }
+    #pause::before { content:''; width:4px; height:12px; border-inline:3px solid; }
+    #pause[aria-pressed=true] { background:#3c4043; color:white; }
+    #pause[aria-pressed=true]::before {
+      width:0; height:0; border:6px solid transparent;
+      border-left:10px solid; border-right:0;
+    }
+    #pause kbd { font:11px Arial; border:1px solid; padding:1px 3px; border-radius:4px; }
+    @media (max-width:370px) { #pause kbd { display:none; } }
+    #live-rate:not([hidden]) {
+      display:flex; align-items:center; background:#f1f3f4; color:#53585d;
+      border-radius:22px; font:600 13px/1 Arial,sans-serif; font-variant-numeric:tabular-nums;
+      touch-action:none; -webkit-touch-callout:none;
+    }
+    #live-rate button {
+      border:none; background:transparent; color:inherit; cursor:pointer;
+      width:44px; height:44px; padding:0; font-size:18px; border-radius:50%;
+      touch-action:none;
+    }
+    #live-rate button.active { background:#3c4043; color:white; }
+    #live-rate span { width:46px; text-align:center; pointer-events:none; }
+    .suggestions-list a { display:inline-block; vertical-align:top; text-wrap:balance; }
+    #sound {
+      width:44px; height:44px; border:0; border-radius:50%; padding:0;
+      color:#50565c; background:#f1f3f4; cursor:pointer;
+      display:grid; place-items:center; flex:none; order:2;
+    }
+    #sound svg { width:21px; height:21px; pointer-events:none; }
+    #sound[aria-pressed=false] .off, #sound[aria-pressed=true] .on { display:none; }
+    #sound:focus-visible { outline:2px solid var(--link-color); outline-offset:2px; }
+    #main-content > #sound { float:right; margin:-6px 0 0 6px; }
+    #controls .wheel { top:calc(100% + 6px); bottom:auto; z-index:1; }
+    .speed { white-space:nowrap; }
+    @media (pointer:coarse), (max-width:520px) {
+      #pause kbd { display:none; }
+      .dial button { min-height:38px; }
+      #controls .settings { margin:0; }
+      #controls .hint { font-size:0; }
+      #controls .hint::before { content:'长按滑动微调'; font-size:11px; }
+      .settings { row-gap:0; }
+      .settings .clear { min-width:44px; min-height:44px; }
+    }
+    @media (max-width:390px) {
+      #controls .speed-label { display:none; } #controls .wheel { left:0; transform:none; }
+      #controls { column-gap:5px; }
+      #pause { padding:0 8px; gap:5px; }
+    }
+    @media (max-width:340px) {
+      .interstitial-wrapper { padding-inline:12px; }
+
+    }
+    @media (max-height:520px) and (orientation:landscape) {
+      .interstitial-wrapper { margin-top:4px; padding-bottom:12px; }
+      #main-content { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+      #main-content > #sound { order:-1; margin:0 0 0 auto; }
+      #main-content > .settings { order:-2; margin:0; }
+      #main-content > :is(h1,p,ul,.error-code) { width:100%; margin-block:0; }
+      #main-content > h1 { margin-top:6px; }
+      .runner-container { max-width:min(100%, 185vh); margin:auto; }
+    }
+    @media (min-width:500px) and (max-height:520px) and (orientation:landscape) {
+      #main-content {
+        display:grid; grid-template-columns: 38% 1fr 44px; gap:4px 8px;
+        align-items:start; margin-top:8px;
+      }
+      #main-content > .settings { grid-area:1/1/2/3; align-self:center; }
+      #main-content > #sound { grid-area:1/3/2/4; align-self:center; }
+      #main-content > h1 { grid-area:2/1/3/2; margin:0; font-size:19px; }
+      #main-content > .error-code { grid-area:3/1/4/2; font-size:10px; word-break:normal; overflow-wrap:anywhere; }
+      #main-content > p { grid-area:2/2/3/4; font-size:13px; }
+      #main-content > ul { grid-area:3/2/4/4; font-size:12px; line-height:1.48; padding-left:18px; }
+      .interstitial-wrapper { padding-bottom:4px; }
+      .runner-container { max-width:min(100%, 152vh); }
+      #controls:not([hidden]) { margin-bottom:0; }
+    }
+    @media (max-width:600px) and (orientation:portrait) {
+      .interstitial-wrapper {
+        margin-top:clamp(8px, calc(43vh - 204px), 195px);
+        margin-top:clamp(8px, calc(43svh - 204px), 195px);
+        padding:0 clamp(12px,4vw,20px) 16px;
+      }
+      .runner-container { aspect-ratio:470 / 224; }
+      #controls:not([hidden]) { margin:8px 0 0; }
+      #main-content { margin:clamp(22px,4vh,40px) 4px 0; }
+      h1 { font-size:clamp(23px,6.5vw,28px); margin-bottom:clamp(14px,2.6vh,24px); }
+      .suggestions-title { font-size:16px; margin-bottom:10px; }
+      .suggestions-list { font-size:clamp(14px,3.9vw,16px); line-height:1.8; margin-bottom:22px; }
+      .settings { margin-top:22px; font-size:13px; gap:6px 16px; }
+      #controls .settings { margin:0; }
+      .hint { margin-top:7px; }
+    }
+    @media (max-width:600px) and (orientation:portrait) and (max-height:660px) {
+      .interstitial-wrapper { margin-top:8px; padding-bottom:8px; }
+      #main-content { margin-top:16px; }
+      .suggestions-list { line-height:1.6; margin-bottom:12px; }
+      .settings { margin-top:12px; row-gap:0; }
+    }
+    #preview { font-size:14px; line-height:1.65; color:#53585d; }
+    #preview svg { display:block; width:100%; margin-bottom:12px; }
+    #preview p { margin:4px 0; }
+    html:not(.booting):not(.ready) #runner-container, html:not(.ready) #settings,
+    html:not(.ready) #sound, .ready #preview { display:none; }
+    #audio-help:not([hidden]) {
+      display:block; margin:10px 0; padding:8px 12px; border:1px solid #dadce0;
+      background:white; color:#3c4043; font-size:13px; border-radius:12px; cursor:pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="main-frame-error" class="interstitial-wrapper">
+    <div id="preview">
+      <svg viewBox="0 0 400 68" aria-hidden="true" fill="white" stroke="#262626" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M4 57H396"/>
+        <g transform="translate(16 16)" stroke-width="1.4">
+          <path d="M8 3L11 10H19L22 3Q29 15 23 21Q30 33 22 27V44H18V39H12V44H8V27Q0 33 7 21Q1 15 8 3Z"/>
+          <path d="M9 14l3 1m6 0 3-1M12 18q2 3 3 0 2 3 3 0"/>
+        </g>
+        <circle cx="212" cy="55" r="9"/><path d="M207 54l3 1m4 0 3-1M210 58q2 2 4 0"/>
+      </svg>
+      <strong>小猫跑酷 · 静态预览</strong>
+      <p id="boot-message">如果一直看到此提示，当前预览可能无法运行游戏。请打开游戏网页链接，或用支持 JavaScript 的浏览器打开原始 HTML 文件。</p>
+    </div>
+    <div id="runner-container" class="runner-container" title="按空格/方向键或触摸屏幕开始游戏">
+      <canvas id="runner-canvas" class="runner-canvas" width="600" height="160"></canvas>
+    </div>
+
+    <div id="controls" hidden>
+      <div id="live-rate" role="group" aria-label="实时调速，长按连续调整">
+        <button type="button" aria-label="减速" aria-keyshortcuts="ArrowLeft" title="减速（←），长按连续调整">←</button>
+        <span>1.00×</span>
+        <button type="button" aria-label="加速" aria-keyshortcuts="ArrowRight" title="加速（→），长按连续调整">→</button>
+      </div>
+      <button type="button" id="pause" aria-keyshortcuts="P" aria-pressed="false">
+        <span>暂停</span><kbd aria-hidden="true">P</kbd>
+      </button>
+    </div>
+    <button type="button" id="audio-help" hidden>声音未启动，点此重试</button>
+    <div id="main-content">
+      <button type="button" id="sound" aria-label="静音" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>
+          <path class="on" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9.2 9.2 0 0 1 0 13"/>
+          <path class="off" d="m16 9 6 6m0-6-6 6"/>
+        </svg>
+      </button>
+      <h1>未连接到朋友圈</h1>
+      <p class="suggestions-title">请试试以下办法：</p>
+      <ul class="suggestions-list">
+        <li>检查数值、增加小雨对你的好感度</li>
+        <li>重新启动游戏</li>
+        <li><a id="guide-link" href="https://www.kdocs.cn/l/cdeADgm3C3CS" target="_blank" rel="noopener noreferrer">查看《如何攻略超级无敌噼里啪啦世界上最厉害的小雨》</a></li>
+      </ul>
+      <div class="error-code">MOMENTS_PROBE_<wbr>FINISHED_NO_INTERNET</div>
+      <div class="settings" id="settings">
+        <div>
+          <div class="speed"><span class="speed-label">速度</span>
+            <div class="dial" id="dial" role="group" aria-label="游戏速度" aria-describedby="tip">
+              <button data-rate="50">0.5×</button>
+              <button data-rate="100">1×</button>
+              <button data-rate="200">2×</button>
+              <div class="wheel" hidden aria-hidden="true"><strong></strong><div class="ticks"></div></div>
+            </div>
+          </div>
+          <div class="hint" id="tip">长按滑动微调 · ← → 可实时调速</div>
+        </div>
+        <div class="record">
+          <span aria-live="polite" id="record"></span>
+          <button class="clear" id="clear" aria-label="清除最高分">清除</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 超链接配置
+      // =========================================================================
+      const GUIDE_URL = 'https://www.kdocs.cn/l/cdeADgm3C3CS';
+
+      const guideLink = document.getElementById('guide-link');
+      if (GUIDE_URL && GUIDE_URL.trim() !== '') {
+        guideLink.href = GUIDE_URL.trim();
+        guideLink.target = '_blank';
+        guideLink.rel = 'noopener noreferrer';
+      }
+      // 防止点击或触摸超链接时触发跑酷跳跃
+      ['pointerdown', 'touchstart', 'mousedown', 'click'].forEach(evt => {
+        guideLink.addEventListener(evt, function (e) { e.stopPropagation(); }, { passive: true });
+      });
+
+      // =========================================================================
+      // 8-bit WebAudio 音效系统（复刻 Chrome 小恐龙原版音效）
+      // =========================================================================
+      class SoundSystem {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.playing = false;
+          this.offset = 0;
+          try { this.muted = localStorage.getItem('moments_runner_muted') === '1'; } catch (_) {}
+          this.button = document.getElementById('sound');
+          this.help = document.getElementById('audio-help');
+          this.help.onclick = () => {
+            this.requestMusicSession();
+            this.help.blur();
+            this.unlock();
+            this.sync();
+          };
+          this.button.onclick = () => {
+            this.button.blur();
+            this.muted = !this.muted;
+            try { localStorage.setItem('moments_runner_muted', this.muted ? '1' : '0'); } catch (_) {}
+            this.display();
+            if (!this.muted) this.requestMusicSession();
+            if (!this.muted && !this.paused) {
+              this.playing = true;
+              this.unlock();
+            }
+            this.sync();
+          };
+          this.display();
+          // 部分手机在 touchstart 尚未授予播放权限，必须在手势结束时重试。
+          const recover = () => {
+            if (this.playing && !this.paused && !this.muted && !document.hidden) {
+              this.unlock();
+              this.sync();
+            }
+          };
+          ['touchend', 'pointerup', 'click', 'keydown'].forEach(type => {
+            window.addEventListener(type, e => {
+              if (e.target && (this.button.contains(e.target) || this.help.contains(e.target))) return;
+              if (!this.ctx || this.ctx.state !== 'running' || !this.source) recover();
+            }, true);
+          });
+          document.addEventListener('visibilitychange', () => this.sync());
+          window.addEventListener('pageshow', () => this.sync());
+        }
+        requestMusicSession() {
+          // 仅当用户明确点按开声或重试时请求媒体播放模式。
+          try {
+            if (navigator.audioSession && navigator.audioSession.type === 'auto') {
+              navigator.audioSession.type = 'playback';
+              this.mediaSession = true;
+            }
+          } catch (_) {}
+        }
+        blocked() {
+          if (this.muted || !this.playing || this.paused || document.hidden) return;
+          this.help.hidden = false;
+          this.help.textContent = this.ctx ? '声音未启动，点此重试' : '音频不可用，请用浏览器打开网页或点此重试';
+        }
+        unlock() {
+          if (this.muted || this.paused || document.hidden) return;
+          if (!this.ensureContext()) { this.blocked(); return; }
+          if (this.ctx.state !== 'running' || !this.primed) {
+            try {
+              const pulse = this.ctx.createBufferSource();
+              pulse.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+              pulse.connect(this.master);
+              pulse.start(0);
+              this.primed = true;
+            } catch (_) { this.primed = false; }
+          }
+        }
+        display() {
+          this.button.setAttribute('aria-pressed', String(this.muted));
+          this.button.title = this.muted ? '开启音乐和音效' : '关闭音乐和音效';
+        }
+        ensureContext() {
+          if (this.muted || document.hidden) return false;
+          try {
+            if (!this.ctx || this.ctx.state === 'closed') {
+              this.source = this.buffer = this.master = null;
+              this.primed = false;
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (!AudioCtx) return false;
+              this.ctx = new AudioCtx();
+              this.master = this.ctx.createGain();
+              this.master.connect(this.ctx.destination);
+              this.ctx.onstatechange = () => {
+                if (this.ctx.state === 'running') {
+                  this.help.hidden = true;
+                  this.sync();
+                } else if (!document.hidden && this.playing && !this.paused) {
+                  this.blocked();
+                }
+              };
+            }
+            if (this.ctx.state !== 'running') {
+              clearTimeout(this.checkAudio);
+              this.checkAudio = setTimeout(() => {
+                if (this.ctx.state !== 'running') this.blocked();
+              }, 850);
+              const attempt = this.ctx.resume();
+              if (attempt && attempt.catch) attempt.catch(() => {
+                if (this.ctx.state !== 'running') this.blocked();
+              });
+            } else this.help.hidden = true;
+            return true;
+          } catch (_) { return false; }
+        }
+        // 本地合成八小节循环，轻柔的拨弦主旋律和低音。
+        makeLoop() {
+          const hz = 24000, beat = 0.25;
+          const buffer = this.ctx.createBuffer(1, hz * beat * 64, hz);
+          const data = buffer.getChannelData(0);
+          const melody = [
+            76,0,79,81,0,79,74,0, 72,0,76,0,79,0,0,0,
+            69,72,76,0,74,0,72,0, 71,0,74,0,67,0,0,0,
+            76,0,79,81,0,84,79,0, 77,0,76,0,72,0,0,0,
+            74,76,77,0,79,0,71,0, 72,0,0,79,76,0,0,0
+          ];
+          const tone = (step, note, duration, level) => {
+            const omega = 2 * Math.PI * 440 * Math.pow(2, (note - 69) / 12);
+            const start = step * beat * hz;
+            for (let i = 0; i < duration * hz; i++) {
+              const t = i / hz;
+              const env = Math.min(1, t * 90) * Math.pow(1 - t / duration, 3);
+              data[start+i] += level * env * (Math.sin(omega*t) + 0.14*Math.sin(2*omega*t));
+            }
+          };
+          melody.forEach((n,i) => { if (n) tone(i,n,0.48,0.033); });
+          [48,45,41,43,48,41,43,48].forEach((n,i) => {
+            tone(i*8,n,0.95,0.047);
+            tone(i*8+4,n+7,0.8,0.031);
+          });
+          return buffer;
+        }
+        sync() {
+          try { this.syncPlayback(); } catch (_) { this.source = null; this.blocked(); }
+        }
+        syncPlayback() {
+          if (this.master) this.master.gain.value = this.muted || document.hidden ? 0 : 1;
+          if (!this.playing || this.paused || this.muted || document.hidden) {
+            this.help.hidden = true;
+            if (this.mediaSession && (this.muted || !this.playing || document.hidden)) {
+              try { navigator.audioSession.type = 'auto'; } catch (_) {}
+              this.mediaSession = false;
+            }
+            clearTimeout(this.checkAudio);
+            if (this.source) {
+              this.offset = (this.offset + this.ctx.currentTime - this.started) % this.buffer.duration;
+              this.source.stop();
+              this.source.disconnect();
+              this.source = null;
+            }
+            if (!this.playing) this.offset = 0;
+            return;
+          }
+          if (!this.ensureContext()) { this.blocked(); return; }
+          if (this.source || this.ctx.state !== 'running') return;
+          if (!this.buffer) this.buffer = this.makeLoop();
+          this.source = this.ctx.createBufferSource();
+          this.source.buffer = this.buffer;
+          this.source.loop = true;
+          this.source.connect(this.master);
+          this.started = this.ctx.currentTime;
+          this.source.start(this.started, this.offset);
+        }
+        setRun(active) {
+          this.playing = active;
+          this.sync();
+          const parent = document.getElementById(active ? 'controls' : 'main-content');
+          parent.insertBefore(this.button, parent.firstChild);
+        }
+        playJump() {
+          if (!this.ensureContext() || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(680, now + 0.065);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.connect(gain);
+          gain.connect(this.master);
+          osc.start(now);
+          osc.stop(now + 0.085);
+        }
+        playScore() {
+          if (!this.ensureContext() || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+          const notes = [
+            { freq: 587.33, start: 0, dur: 0.075 },
+            { freq: 880.0, start: 0.08, dur: 0.16 }
+          ];
+          notes.forEach(n => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(n.freq, now + n.start);
+            gain.gain.setValueAtTime(0.075, now + n.start);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+            osc.connect(gain);
+            gain.connect(this.master);
+            osc.start(now + n.start);
+            osc.stop(now + n.start + n.dur + 0.01);
+          });
+        }
+        playCrash() {
+          if (!this.ensureContext() || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(170, now);
+          osc.frequency.linearRampToValueAtTime(75, now + 0.14);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.connect(gain);
+          gain.connect(this.master);
+          osc.start(now);
+          osc.stop(now + 0.17);
+        }
+      }
+
+      // =========================================================================
+      // 像素点阵资源（复刻 Chrome 原始云朵、数字、HI、翼龙、月亮、星星、GAME OVER、重开按钮）
+      // =========================================================================
+      const PIXEL_DIGITS = {
+        '0': [
+          '0111110',
+          '1100011',
+          '1100111',
+          '1101011',
+          '1110011',
+          '1100011',
+          '0111110'
+        ],
+        '1': [
+          '0001100',
+          '0011100',
+          '0001100',
+          '0001100',
+          '0001100',
+          '0001100',
+          '0111111'
+        ],
+        '2': [
+          '0111110',
+          '1100011',
+          '0000011',
+          '0011110',
+          '0110000',
+          '1100000',
+          '1111111'
+        ],
+        '3': [
+          '0111110',
+          '1100011',
+          '0000011',
+          '0011110',
+          '0000011',
+          '1100011',
+          '0111110'
+        ],
+        '4': [
+          '0001110',
+          '0011110',
+          '0110110',
+          '1100110',
+          '1111111',
+          '0000110',
+          '0000110'
+        ],
+        '5': [
+          '1111111',
+          '1100000',
+          '1111110',
+          '0000011',
+          '0000011',
+          '1100011',
+          '0111110'
+        ],
+        '6': [
+          '0111110',
+          '1100000',
+          '1111110',
+          '1100011',
+          '1100011',
+          '1100011',
+          '0111110'
+        ],
+        '7': [
+          '1111111',
+          '1100011',
+          '0000110',
+          '0001100',
+          '0011000',
+          '0011000',
+          '0011000'
+        ],
+        '8': [
+          '0111110',
+          '1100011',
+          '1100011',
+          '0111110',
+          '1100011',
+          '1100011',
+          '0111110'
+        ],
+        '9': [
+          '0111110',
+          '1100011',
+          '1100011',
+          '0111111',
+          '0000011',
+          '0000011',
+          '0111110'
+        ],
+        'H': [
+          '1100011',
+          '1100011',
+          '1100011',
+          '1111111',
+          '1100011',
+          '1100011',
+          '1100011'
+        ],
+        'I': [
+          '0111110',
+          '0001100',
+          '0001100',
+          '0001100',
+          '0001100',
+          '0001100',
+          '0111110'
+        ],
+        'G': [
+          '0111110',
+          '1100011',
+          '1100000',
+          '1101111',
+          '1100011',
+          '1100011',
+          '0111110'
+        ],
+        'A': [
+          '0111110',
+          '1100011',
+          '1100011',
+          '1111111',
+          '1100011',
+          '1100011',
+          '1100011'
+        ],
+        'M': [
+          '1100011',
+          '1110111',
+          '1111111',
+          '1101011',
+          '1100011',
+          '1100011',
+          '1100011'
+        ],
+        'E': [
+          '1111111',
+          '1100000',
+          '1100000',
+          '1111110',
+          '1100000',
+          '1100000',
+          '1111111'
+        ],
+        'O': [
+          '0111110',
+          '1100011',
+          '1100011',
+          '1100011',
+          '1100011',
+          '1100011',
+          '0111110'
+        ],
+        'V': [
+          '1100011',
+          '1100011',
+          '1100011',
+          '1100011',
+          '0110110',
+          '0011100',
+          '0001000'
+        ],
+        'R': [
+          '1111110',
+          '1100011',
+          '1100011',
+          '1111110',
+          '1101100',
+          '1100110',
+          '1100011'
+        ]
+      };
+
+      // 原始 Chrome 翼龙像素帧（2帧拍翅）
+      const PTERO_FRAME_1 = [
+        '0000001100000000000000',
+        '0000011100000000000000',
+        '0000111100000000000000',
+        '0001101110000000000000',
+        '0011111111000000000000',
+        '1111111111100000000000',
+        '0000111111111111110000',
+        '0000001111111111111110',
+        '0000000011111111111000',
+        '0000000001111111000000',
+        '0000000000111100000000',
+        '0000000000011000000000',
+        '0000000000010000000000'
+      ];
+      const PTERO_FRAME_2 = [
+        '0000111000000000000000',
+        '0001101100000000000000',
+        '0011111110000000000000',
+        '1111111111000000000000',
+        '0000111111111111110000',
+        '0000001111111111111110',
+        '0000000111111111111000',
+        '0000000111111100000000',
+        '0000001111110000000000',
+        '0000011111000000000000',
+        '0000011100000000000000',
+        '0000011000000000000000',
+        '0000000000000000000000'
+      ];
+
+      // =========================================================================
+      // 高清离屏精灵渲染器（4x 超采样重绘：线条小猫 + 两款地平线表情包 + Chrome 原版云朵/按钮）
+      // =========================================================================
+      const SPRITE_SCALE = 4;
+
+      function createHiResSprite(logicalW, logicalH, drawFn) {
+        const c = document.createElement('canvas');
+        c.width = Math.ceil(logicalW * SPRITE_SCALE);
+        c.height = Math.ceil(logicalH * SPRITE_SCALE);
+        const ctx = c.getContext('2d');
+        ctx.scale(SPRITE_SCALE, SPRITE_SCALE);
+        drawFn(ctx, logicalW, logicalH);
+        return { canvas: c, width: logicalW, height: logicalH };
+      }
+
+      // 绘制高清重绘的站立白猫（精确还原参考图中的尖耳、斜眉、豆豆眼、ω猫嘴、小短手与小短腿）
+      function buildCatSprite(mode) {
+        // mode: 'idle' | 'blink' | 'run1' | 'run2' | 'jump' | 'crash'
+        const w = 30;
+        const h = 46;
+        return createHiResSprite(w, h, (ctx) => {
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+
+          const strokeColor = '#262626';
+          const bobY = (mode === 'run1' || mode === 'run2') ? -0.5 : 0;
+
+          ctx.save();
+          ctx.translate(0, bobY);
+
+          // 身体+头部+耳朵+四肢闭合轮廓（纯白填充以干净遮挡身后的地平线，与原图一致）
+          ctx.beginPath();
+          // 左耳尖开始，顺时针绕全身一周
+          ctx.moveTo(8.0, 2.6);
+          // 左耳内侧 -> 平直额头 -> 右耳内侧 -> 右耳尖
+          ctx.lineTo(11.0, 9.6);
+          ctx.lineTo(19.0, 9.6);
+          ctx.lineTo(22.0, 2.6);
+          // 右耳外侧 -> 右脸颊圆润弧度 -> 右颈部
+          ctx.quadraticCurveTo(24.5, 6.8, 25.0, 12.2);
+          ctx.quadraticCurveTo(26.0, 16.8, 22.6, 21.2);
+
+          // 右小短手
+          if (mode === 'jump') {
+            ctx.quadraticCurveTo(26.2, 22.8, 27.6, 25.2);
+            ctx.quadraticCurveTo(28.0, 27.0, 26.0, 27.6);
+            ctx.lineTo(22.4, 25.8);
+          } else if (mode === 'run1') {
+            ctx.quadraticCurveTo(25.6, 23.8, 26.8, 27.6);
+            ctx.quadraticCurveTo(26.8, 29.5, 24.6, 29.4);
+            ctx.lineTo(22.3, 26.8);
+          } else {
+            ctx.quadraticCurveTo(25.5, 24.4, 26.4, 28.6);
+            ctx.quadraticCurveTo(26.3, 30.4, 24.1, 30.2);
+            ctx.lineTo(22.3, 27.2);
+          }
+
+          // 右侧躯干向下到右腿
+          ctx.lineTo(22.0, 37.5);
+
+          if (mode === 'run1') {
+            // 右腿向后蹬伸
+            ctx.lineTo(22.8, 43.2);
+            ctx.quadraticCurveTo(22.7, 44.4, 20.6, 44.4);
+            ctx.lineTo(18.2, 43.8);
+            ctx.lineTo(17.8, 38.6);
+          } else if (mode === 'run2') {
+            // 右腿向前抬起
+            ctx.lineTo(22.2, 40.2);
+            ctx.quadraticCurveTo(22.0, 41.3, 19.8, 41.3);
+            ctx.lineTo(18.0, 40.8);
+            ctx.lineTo(17.8, 38.6);
+          } else if (mode === 'jump') {
+            // 跳跃微收腿
+            ctx.lineTo(22.2, 41.6);
+            ctx.quadraticCurveTo(22.0, 42.8, 19.8, 42.8);
+            ctx.lineTo(18.0, 42.4);
+            ctx.lineTo(17.8, 38.4);
+          } else {
+            // 正常站立右腿
+            ctx.lineTo(22.0, 43.0);
+            ctx.quadraticCurveTo(21.9, 44.2, 19.9, 44.2);
+            ctx.lineTo(18.1, 43.9);
+            ctx.lineTo(17.8, 38.6);
+          }
+
+          // 肚皮底线 -> 左腿内侧
+          ctx.lineTo(12.2, 38.6);
+
+          if (mode === 'run1') {
+            // 左腿向前抬起
+            ctx.lineTo(12.0, 40.8);
+            ctx.lineTo(10.2, 41.3);
+            ctx.quadraticCurveTo(8.0, 41.3, 7.8, 40.2);
+            ctx.lineTo(8.0, 37.5);
+          } else if (mode === 'run2') {
+            // 左腿向后蹬伸
+            ctx.lineTo(11.8, 43.8);
+            ctx.lineTo(9.4, 44.4);
+            ctx.quadraticCurveTo(7.3, 44.4, 7.2, 43.2);
+            ctx.lineTo(8.0, 37.5);
+          } else if (mode === 'jump') {
+            ctx.lineTo(12.0, 42.4);
+            ctx.lineTo(10.2, 42.8);
+            ctx.quadraticCurveTo(8.0, 42.8, 7.8, 41.6);
+            ctx.lineTo(8.0, 37.5);
+          } else {
+            // 正常站立左腿
+            ctx.lineTo(11.9, 43.9);
+            ctx.lineTo(10.1, 44.2);
+            ctx.quadraticCurveTo(8.1, 44.2, 8.0, 43.0);
+            ctx.lineTo(8.0, 37.5);
+          }
+
+          // 左侧躯干向上到左腋下
+          ctx.lineTo(7.7, 27.2);
+
+          // 左小短手
+          if (mode === 'jump') {
+            ctx.lineTo(4.0, 27.6);
+            ctx.quadraticCurveTo(2.0, 27.0, 2.4, 25.2);
+            ctx.quadraticCurveTo(3.8, 22.8, 7.4, 21.2);
+          } else if (mode === 'run2') {
+            ctx.lineTo(5.4, 29.4);
+            ctx.quadraticCurveTo(3.2, 29.5, 3.2, 27.6);
+            ctx.quadraticCurveTo(4.4, 23.8, 7.4, 21.2);
+          } else {
+            ctx.lineTo(5.9, 30.2);
+            ctx.quadraticCurveTo(3.7, 30.4, 3.6, 28.6);
+            ctx.quadraticCurveTo(4.5, 24.4, 7.4, 21.2);
+          }
+
+          // 左脸颊 -> 左耳外侧回到左耳尖
+          ctx.quadraticCurveTo(4.0, 16.8, 5.0, 12.2);
+          ctx.quadraticCurveTo(5.5, 6.8, 8.0, 2.6);
+          ctx.closePath();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.lineWidth = 1.65;
+          ctx.strokeStyle = strokeColor;
+          ctx.stroke();
+
+          // 五官细节
+          if (mode === 'crash') {
+            // 碰撞受惊表情（圆瞪眼 + 惊讶小三角嘴，呼应 Chrome 小恐龙撞击受惊神态）
+            ctx.lineWidth = 1.35;
+            ctx.strokeStyle = strokeColor;
+            ctx.beginPath();
+            ctx.arc(10.2, 15.0, 2.1, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(19.8, 15.0, 2.1, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = strokeColor;
+            ctx.beginPath();
+            ctx.arc(10.2, 15.0, 0.7, 0, Math.PI * 2);
+            ctx.arc(19.8, 15.0, 0.7, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 惊讶小嘴
+            ctx.beginPath();
+            ctx.moveTo(15.0, 17.6);
+            ctx.lineTo(13.0, 20.3);
+            ctx.lineTo(17.0, 20.3);
+            ctx.closePath();
+            ctx.stroke();
+          } else {
+            // 标志性斜小眉毛（原图微傲娇可爱神态）
+            ctx.lineWidth = 1.25;
+            ctx.strokeStyle = strokeColor;
+            ctx.beginPath();
+            ctx.moveTo(8.3, 12.2);
+            ctx.lineTo(11.3, 13.1);
+            ctx.moveTo(21.7, 12.2);
+            ctx.lineTo(18.7, 13.1);
+            ctx.stroke();
+
+            // 眼睛（待机偶发眨眼 vs 豆豆眼）
+            if (mode === 'blink') {
+              ctx.lineWidth = 1.35;
+              ctx.beginPath();
+              ctx.moveTo(8.6, 15.3);
+              ctx.lineTo(11.6, 15.3);
+              ctx.moveTo(18.4, 15.3);
+              ctx.lineTo(21.4, 15.3);
+              ctx.stroke();
+            } else {
+              ctx.fillStyle = strokeColor;
+              ctx.beginPath();
+              ctx.arc(10.2, 15.3, 1.25, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.beginPath();
+              ctx.arc(19.8, 15.3, 1.25, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            // 标志性 ω 猫猫嘴
+            ctx.lineWidth = 1.45;
+            ctx.strokeStyle = strokeColor;
+            ctx.beginPath();
+            ctx.moveTo(11.4, 17.8);
+            ctx.quadraticCurveTo(13.1, 20.1, 15.0, 17.7);
+            ctx.quadraticCurveTo(16.9, 20.1, 18.6, 17.8);
+            ctx.stroke();
+          }
+
+          ctx.restore();
+        });
+      }
+
+      // 俯身趴跑小猫（按下方向键时触发，可躲避中高度飞行的翼龙）
+      function buildDuckCatSprite(frame) {
+        const w = 40;
+        const h = 30;
+        return createHiResSprite(w, h, (ctx) => {
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          const strokeColor = '#262626';
+
+          ctx.beginPath();
+          // 趴卧流线型小猫身体 + 翘起的小尾巴 + 右侧猫头尖耳
+          ctx.moveTo(22.5, 4.0); // 左耳尖
+          ctx.lineTo(25.2, 9.6);
+          ctx.lineTo(31.8, 9.6);
+          ctx.lineTo(34.5, 4.0); // 右耳尖
+          ctx.quadraticCurveTo(37.2, 8.2, 37.8, 13.5);
+          ctx.quadraticCurveTo(38.4, 18.8, 34.8, 22.0);
+          // 前爪交替奔跑
+          if (frame === 1) {
+            ctx.lineTo(36.2, 26.8);
+            ctx.quadraticCurveTo(36.0, 28.0, 33.8, 28.0);
+            ctx.lineTo(31.2, 25.2);
+          } else {
+            ctx.lineTo(33.5, 27.6);
+            ctx.quadraticCurveTo(32.5, 28.4, 30.5, 27.8);
+            ctx.lineTo(29.8, 25.0);
+          }
+          // 肚皮底线
+          ctx.lineTo(13.5, 25.2);
+          // 后爪交替奔跑
+          if (frame === 1) {
+            ctx.lineTo(11.2, 28.0);
+            ctx.quadraticCurveTo(9.0, 28.0, 8.8, 26.6);
+            ctx.lineTo(9.8, 23.4);
+          } else {
+            ctx.lineTo(13.0, 27.6);
+            ctx.quadraticCurveTo(11.0, 28.2, 10.2, 26.8);
+            ctx.lineTo(10.4, 23.4);
+          }
+          // 小尾巴上翘
+          ctx.quadraticCurveTo(5.2, 21.8, 2.6, 16.5);
+          ctx.quadraticCurveTo(1.8, 14.5, 3.6, 14.0);
+          ctx.quadraticCurveTo(6.2, 17.5, 10.2, 18.4);
+          // 背部弧线连回左耳外侧
+          ctx.quadraticCurveTo(15.5, 14.5, 20.4, 14.5);
+          ctx.quadraticCurveTo(20.6, 8.5, 22.5, 4.0);
+          ctx.closePath();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.lineWidth = 1.65;
+          ctx.strokeStyle = strokeColor;
+          ctx.stroke();
+
+          // 趴跑表情（同款斜眉 + 豆豆眼 + ω嘴）
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(23.6, 12.2);
+          ctx.lineTo(26.2, 13.0);
+          ctx.moveTo(34.0, 12.2);
+          ctx.lineTo(31.4, 13.0);
+          ctx.stroke();
+
+          ctx.fillStyle = strokeColor;
+          ctx.beginPath();
+          ctx.arc(25.2, 15.0, 1.15, 0, Math.PI * 2);
+          ctx.arc(32.4, 15.0, 1.15, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.lineWidth = 1.35;
+          ctx.beginPath();
+          ctx.moveTo(26.0, 17.3);
+          ctx.quadraticCurveTo(27.4, 19.3, 28.8, 17.2);
+          ctx.quadraticCurveTo(30.2, 19.3, 31.6, 17.3);
+          ctx.stroke();
+        });
+      }
+
+      // 绘制地平线上的两款不同圆头表情包障碍物（高清重绘）
+      // type: 'squint'（原图左侧：眯眼斜视憨笑 -▽-）| 'dots'（原图右侧：睿智豆豆眼憨笑 •▽•）
+      function buildEmojiSprite(type, diameter) {
+        const pad = 2;
+        const size = diameter + pad * 2;
+        return createHiResSprite(size, size, (ctx) => {
+          const cx = size / 2;
+          const cy = size / 2;
+          const r = diameter / 2;
+
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+
+          // 白色圆形底（遮挡穿过的地平线，与原图一致）
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.lineWidth = Math.max(1.25, diameter * 0.062);
+          ctx.strokeStyle = '#3c3c3c';
+          ctx.stroke();
+
+          if (type === 'squint') {
+            // 款式一（左侧表情包）：两条水平微眯缝眼 + 左端微瞥瞳孔点
+            const eyeY = cy - r * 0.14;
+            const eyeSpan = r * 0.36;
+            const eyeHalfW = r * 0.165;
+
+            ctx.strokeStyle = '#303030';
+            ctx.lineWidth = Math.max(1.1, r * 0.11);
+            ctx.beginPath();
+            ctx.moveTo(cx - eyeSpan - eyeHalfW, eyeY);
+            ctx.lineTo(cx - eyeSpan + eyeHalfW, eyeY);
+            ctx.moveTo(cx + eyeSpan - eyeHalfW, eyeY);
+            ctx.lineTo(cx + eyeSpan + eyeHalfW, eyeY);
+            ctx.stroke();
+
+            // 眯眼左端微深瞳孔感（还原原图像素神韵）
+            ctx.fillStyle = '#141414';
+            ctx.beginPath();
+            ctx.arc(cx - eyeSpan - eyeHalfW * 0.5, eyeY, Math.max(0.75, r * 0.075), 0, Math.PI * 2);
+            ctx.arc(cx + eyeSpan - eyeHalfW * 0.5, eyeY, Math.max(0.7, r * 0.07), 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            // 款式二（右侧表情包）：呆萌对称小圆黑豆眼
+            const eyeY = cy - r * 0.14;
+            const eyeOffset = r * 0.36;
+            const eyeR = Math.max(1.15, r * 0.115);
+
+            ctx.fillStyle = '#181818';
+            ctx.beginPath();
+            ctx.arc(cx - eyeOffset, eyeY, eyeR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(cx + eyeOffset, eyeY, eyeR, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // 标志性张嘴憨笑（上平下圆 D 型开口：深黑口腔 + 下部浅灰小舌头）
+          const mouthTopY = cy + r * 0.17;
+          const mouthHalfW = r * 0.27;
+          const mouthDepth = r * 0.40;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(cx - mouthHalfW, mouthTopY);
+          ctx.lineTo(cx + mouthHalfW, mouthTopY);
+          ctx.bezierCurveTo(
+            cx + mouthHalfW * 0.95, mouthTopY + mouthDepth,
+            cx - mouthHalfW * 0.95, mouthTopY + mouthDepth,
+            cx - mouthHalfW, mouthTopY
+          );
+          ctx.closePath();
+
+          ctx.fillStyle = '#181818';
+          ctx.fill();
+
+          // 裁剪绘制底部浅灰舌头
+          ctx.clip();
+          ctx.beginPath();
+          ctx.save();
+          ctx.translate(cx, mouthTopY + mouthDepth * 0.85);
+          ctx.scale(mouthHalfW * 0.78, mouthDepth * 0.48);
+          ctx.arc(0, 0, 1, 0, Math.PI * 2);
+          ctx.restore();
+          ctx.fillStyle = '#9a9a9a';
+          ctx.fill();
+          ctx.restore();
+
+          // 嘴巴轮廓描边
+          ctx.beginPath();
+          ctx.moveTo(cx - mouthHalfW, mouthTopY);
+          ctx.lineTo(cx + mouthHalfW, mouthTopY);
+          ctx.bezierCurveTo(
+            cx + mouthHalfW * 0.95, mouthTopY + mouthDepth,
+            cx - mouthHalfW * 0.95, mouthTopY + mouthDepth,
+            cx - mouthHalfW, mouthTopY
+          );
+          ctx.closePath();
+          ctx.lineWidth = Math.max(0.9, r * 0.08);
+          ctx.strokeStyle = '#262626';
+          ctx.stroke();
+        });
+      }
+
+      // 原始 Chrome 像素云朵精灵（46x14）
+      function buildCloudSprite() {
+        return createHiResSprite(48, 16, (ctx) => {
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#b5b5b5';
+          ctx.lineWidth = 1.1;
+          ctx.lineJoin = 'miter';
+
+          // 复刻 Chrome 阶梯状像素云朵轮廓
+          const pts = [
+            [4, 13], [44, 13], [44, 10], [42, 10], [42, 7], [38, 7], [38, 6],
+            [34, 6], [34, 4], [30, 4], [30, 2], [22, 2], [22, 4], [18, 4],
+            [18, 6], [13, 6], [13, 8], [9, 8], [9, 10], [6, 10], [6, 11], [4, 11]
+          ];
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i++) {
+            ctx.lineTo(pts[i][0], pts[i][1]);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        });
+      }
+
+      // 原始 Chrome 像素翼龙精灵
+      function buildPteroSprite(grid) {
+        const px = 2;
+        const rows = grid.length;
+        const cols = grid[0].length;
+        return createHiResSprite(cols * px, rows * px, (ctx) => {
+          ctx.fillStyle = '#535353';
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              if (grid[r][c] === '1') {
+                ctx.fillRect(c * px, r * px, px, px);
+              }
+            }
+          }
+        });
+      }
+
+      // 原始 Chrome 重开按钮（圆角灰底 + 白色循环箭头）
+      function buildRestartSprite() {
+        return createHiResSprite(36, 32, (ctx) => {
+          const r = 4;
+          ctx.fillStyle = '#535353';
+          ctx.beginPath();
+          ctx.moveTo(r, 0);
+          ctx.lineTo(36 - r, 0);
+          ctx.quadraticCurveTo(36, 0, 36, r);
+          ctx.lineTo(36, 32 - r);
+          ctx.quadraticCurveTo(36, 32, 36 - r, 32);
+          ctx.lineTo(r, 32);
+          ctx.quadraticCurveTo(0, 32, 0, 32 - r);
+          ctx.lineTo(0, r);
+          ctx.quadraticCurveTo(0, 0, r, 0);
+          ctx.closePath();
+          ctx.fill();
+
+          // 白色刷新圆弧与箭头
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.6;
+          ctx.lineCap = 'butt';
+          ctx.beginPath();
+          ctx.arc(18, 16, 7.2, Math.PI * 0.35, Math.PI * 1.88);
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.moveTo(22.5, 7.2);
+          ctx.lineTo(27.2, 12.8);
+          ctx.lineTo(19.8, 13.4);
+          ctx.closePath();
+          ctx.fill();
+        });
+      }
+
+      // 预构建全部高清精灵缓存
+      const SPRITES = {
+        catIdle: buildCatSprite('idle'),
+        catBlink: buildCatSprite('blink'),
+        catRun1: buildCatSprite('run1'),
+        catRun2: buildCatSprite('run2'),
+        catJump: buildCatSprite('jump'),
+        catCrash: buildCatSprite('crash'),
+        catDuck1: buildDuckCatSprite(1),
+        catDuck2: buildDuckCatSprite(2),
+        emojiSquintSmall: buildEmojiSprite('squint', 21),
+        emojiDotsSmall: buildEmojiSprite('dots', 21),
+        emojiSquintLarge: buildEmojiSprite('squint', 26),
+        emojiDotsLarge: buildEmojiSprite('dots', 26),
+        cloud: buildCloudSprite(),
+        ptero1: buildPteroSprite(PTERO_FRAME_1),
+        ptero2: buildPteroSprite(PTERO_FRAME_2),
+        restart: buildRestartSprite()
+      };
+
+      function drawSprite(ctx, sprite, x, y) {
+        ctx.drawImage(
+          sprite.canvas,
+          0, 0, sprite.canvas.width, sprite.canvas.height,
+          x, y, sprite.width, sprite.height
+        );
+      }
+
+      // 绘制像素文字（用于右上角 HI 00000 00000 与碰撞后的 GAME OVER）
+      function drawPixelText(ctx, text, x, y, pixelSize, color, letterSpacing) {
+        ctx.fillStyle = color;
+        let cursorX = x;
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i];
+          if (ch === ' ') {
+            cursorX += 7 * pixelSize + letterSpacing;
+            continue;
+          }
+          const glyph = PIXEL_DIGITS[ch];
+          if (glyph) {
+            for (let r = 0; r < glyph.length; r++) {
+              const row = glyph[r];
+              for (let c = 0; c < row.length; c++) {
+                if (row[c] === '1') {
+                  ctx.fillRect(cursorX + c * pixelSize, y + r * pixelSize, pixelSize, pixelSize);
+                }
+              }
+            }
+          }
+          cursorX += 7 * pixelSize + letterSpacing;
+        }
+      }
+
+      // =========================================================================
+      // 游戏核心控制器（严格遵循 Google Chrome Offline Runner 逻辑）
+      // =========================================================================
+      const GAME_WIDTH = 600;
+      const GAME_HEIGHT = 160;
+      const HORIZON_Y = 138; // 地平线纵坐标
+
+      const CONFIG = {
+        INITIAL_SPEED: 6.2,
+        MAX_SPEED: 13.0,
+        ACCELERATION: 0.0011,
+        GRAVITY: 0.62,
+        INITIAL_JUMP_VELOCITY: -11.6,
+        MIN_JUMP_HEIGHT: 30,
+        SPEED_DROP_COEFFICIENT: 3.0,
+        INVERT_DISTANCE: 700,     // 每 700 分触发昼夜交替
+        INVERT_DURATION: 12000    // 黑夜持续 12 秒
+      };
+
+      class MomentsRunner {
+        constructor(canvas, container) {
+          this.canvas = canvas;
+          this.container = container;
+          this.ctx = canvas.getContext('2d');
+          this.sound = new SoundSystem();
+
+          // 状态机：'waiting'（断网初始页）-> 'intro'（按空格后开场起跳展开地平线）-> 'playing'（跑酷中）-> 'crashed'（结束）
+          this.state = 'waiting';
+
+          this.dpr = 1;
+          this.setupCanvasDPI();
+          window.addEventListener('resize', () => {
+            this.setupCanvasDPI();
+            this.render();
+          });
+
+          // 分数系统
+          this.distanceRan = 0;
+          this.highScore = this.loadHighScore();
+          this.bindSettings();
+          this.flashTimer = 0;
+          this.flashIterations = 0;
+          this.flashScoreValue = 0;
+          this.isFlashingScore = false;
+          this.lastMilestone = 0;
+
+          // 昼夜交替（月亮与星星：保留 Chrome 原版资源）
+          this.inverted = false;
+          this.invertTimer = 0;
+          this.lastInvertTrigger = 0;
+          this.moonPhase = 0;
+          this.moonX = GAME_WIDTH - 90;
+          this.stars = [
+            { x: 140, y: 28 },
+            { x: 390, y: 42 }
+          ];
+
+          // 地平线展开宽度（初始仅在猫咪脚下显示极短地平线，按空格起跳后向右侧平滑铺开至 600px）
+          this.horizonWidth = 44;
+
+          // 猫咪角色属性
+          this.cat = {
+            x: 24,
+            y: HORIZON_Y - 41, // 脚底略跨过地平线，与参考图一致
+            groundY: HORIZON_Y - 41,
+            duckGroundY: HORIZON_Y - 25,
+            vy: 0,
+            jumping: false,
+            ducking: false,
+            speedDrop: false,
+            reachedMinHeight: false,
+            animTimer: 0,
+            runFrame: 0,
+            blinkTimer: 0,
+            nextBlinkDelay: 2400 + Math.random() * 2200,
+            isBlinking: false
+          };
+
+          this.speed = CONFIG.INITIAL_SPEED;
+          this.clouds = [];
+          this.obstacles = [];
+          this.spawnedCount = 0;
+
+          this.lastTime = performance.now();
+          this.bindEvents();
+          requestAnimationFrame((t) => this.loop(t));
+        }
+
+        loadHighScore() {
+          try {
+            const saved = localStorage.getItem('moments_runner_hi');
+            return saved ? Math.max(0, parseInt(saved, 10) || 0) : 0;
+          } catch (_) {
+            return 0;
+          }
+        }
+
+        saveHighScore(val) {
+          try {
+            localStorage.setItem('moments_runner_hi', String(val));
+          } catch (_) {}
+        }
+
+        bindSettings() {
+          this.settings = document.getElementById('settings');
+          const dial = document.getElementById('dial');
+          const buttons = Array.from(dial.querySelectorAll('button'));
+          const wheel = dial.querySelector('.wheel');
+          const ticks = wheel.querySelector('.ticks');
+          const clear = document.getElementById('clear');
+          this.showRecord = () => {
+            document.getElementById('record').textContent = '最高分 ' + this.highScore;
+            clear.disabled = !this.highScore;
+          };
+          this.showRecord();
+          clear.onclick = () => {
+            clear.blur();
+            if (!this.highScore || !confirm('清除最高分 ' + this.highScore + '？清除后无法恢复。')) return;
+            try {
+              localStorage.removeItem('moments_runner_hi');
+            } catch (_) {
+              alert('浏览器无法清除本地记录，请检查存储权限。');
+              return;
+            }
+            this.highScore = 0;
+            this.showRecord();
+          };
+
+          // 用百分整数表示倍率，避免拖动时累积浮点误差。
+          this.liveRate = document.getElementById('live-rate');
+          const readout = this.liveRate.querySelector('span');
+          const arrows = this.liveRate.querySelectorAll('button');
+          let rate = 100;
+          const setRate = value => {
+            rate = Math.min(200, Math.max(50, Math.round(value)));
+            this.multiplier = rate / 100;
+            const label = this.multiplier + '×';
+            const custom = rate !== 50 && rate !== 200;
+            buttons[1].textContent = custom ? label : '1×';
+            buttons[1].title = '点按恢复 1×，方向键微调';
+            buttons.forEach((button, i) => {
+              button.setAttribute('aria-pressed', String(i === 1 ? custom : rate === +button.dataset.rate));
+            });
+            readout.textContent = wheel.querySelector('strong').textContent = this.multiplier.toFixed(2) + '×';
+            ticks.style.backgroundPositionX = (87 - rate * 4) + 'px';
+          };
+          const persist = () => {
+            try { localStorage.setItem('moments_runner_rate', String(rate)); } catch (_) {}
+          };
+          try {
+            const saved = Number(localStorage.getItem('moments_runner_rate'));
+            if (saved >= 50 && saved <= 200) rate = saved;
+          } catch (_) {}
+          setRate(rate);
+          let drag = null;
+          dial.oncontextmenu = e => e.preventDefault();
+          dial.onpointerdown = e => {
+            const button = e.target.closest('button');
+            if (!button || drag || e.button !== 0) return;
+            e.preventDefault();
+            this.stopRateChange();
+            button.setPointerCapture(e.pointerId);
+            this.adjusting = true;
+            drag = { id:e.pointerId, x:e.clientX, initial:rate, button, fine:false };
+            drag.timer = setTimeout(() => {
+              drag.fine = true;
+              wheel.hidden = false;
+            }, 320);
+          };
+          dial.onpointermove = e => {
+            if (!drag || drag.id !== e.pointerId) return;
+            if (!drag.fine) { drag.x = e.clientX; return; }
+            // 整个屏宽内可扫过全量程，保留小数位移。
+            const pixels = Math.min(4, window.innerWidth / 180);
+            const delta = Math.trunc((e.clientX - drag.x) / pixels);
+            if (delta) {
+              setRate(rate + delta);
+              drag.x += delta * pixels;
+            }
+          };
+          const finish = (e, cancel) => {
+            if (!drag || (e && drag.id !== e.pointerId)) return;
+            clearTimeout(drag.timer);
+            if (cancel) setRate(drag.initial);
+            else {
+              if (!drag.fine) setRate(+drag.button.dataset.rate);
+              persist();
+            }
+            wheel.hidden = true;
+            this.adjusting = false;
+            drag = null;
+          };
+          dial.onpointerup = e => finish(e, false);
+          dial.onpointercancel = dial.onlostpointercapture = e => finish(e, true);
+          window.addEventListener('blur', () => finish(null, true));
+          dial.onclick = e => {
+            if (e.detail === 0 && e.target.closest('button')) {
+              setRate(+e.target.closest('button').dataset.rate);
+              persist();
+            }
+          };
+          // 用独立的计时器调速，避免受系统按键重复率和游戏倍率影响。
+          let held = null;
+          this.stopRateChange = () => {
+            if (!held) return;
+            clearTimeout(held.timer);
+            held.button.classList.remove('active');
+            held = null;
+            persist();
+          };
+          const startChange = (direction, source) => {
+            this.stopRateChange();
+            const button = arrows[direction > 0 ? 1 : 0];
+            button.classList.add('active');
+            const start = performance.now();
+            held = { source, button };
+            const step = () => {
+              setRate(rate + direction);
+              if (rate === 50 || rate === 200) return;
+              const elapsed = performance.now() - start;
+              held.timer = setTimeout(step, elapsed < 200 ? 280 : elapsed < 800 ? 55 : elapsed < 1500 ? 25 : 15);
+            };
+            step();
+          };
+          window.addEventListener('keydown', e => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            if (this.adjusting || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing ||
+                (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))) return;
+            e.preventDefault();
+            if (!e.repeat) startChange(e.key === 'ArrowRight' ? 1 : -1, e.key);
+          });
+          window.addEventListener('keyup', e => {
+            if (held && held.source === e.key) this.stopRateChange();
+          });
+          window.addEventListener('blur', this.stopRateChange);
+          window.addEventListener('pagehide', this.stopRateChange);
+          document.addEventListener('visibilitychange', () => {
+            if (document.hidden) this.stopRateChange();
+          });
+          this.liveRate.oncontextmenu = e => e.preventDefault();
+          arrows.forEach((button, i) => {
+            const direction = i ? 1 : -1;
+            button.onpointerdown = e => {
+              if (e.button !== 0 || !e.isPrimary) return;
+              e.preventDefault();
+              button.setPointerCapture(e.pointerId);
+              startChange(direction, e.pointerId);
+            };
+            button.onpointerup = button.onpointercancel = button.onlostpointercapture = e => {
+              if (held && held.source === e.pointerId) this.stopRateChange();
+            };
+            button.onclick = e => {
+              if (e.detail !== 0) return;
+              this.stopRateChange();
+              setRate(rate + direction);
+              persist();
+            };
+          });
+        }
+
+        setupCanvasDPI() {
+          const rect = this.container.getBoundingClientRect();
+          const displayW = Math.max(240, rect.width || GAME_WIDTH);
+          // 竖屏使用更近的视野，逻辑坐标、速度和碰撞判定保持不变。
+          this.portrait = window.matchMedia('(max-width:600px) and (orientation:portrait)').matches;
+          this.viewWidth = this.portrait ? 470 : GAME_WIDTH;
+          this.viewHeight = this.portrait ? 224 : GAME_HEIGHT;
+          this.skySpace = this.viewHeight - GAME_HEIGHT;
+          if (!window.CSS || !CSS.supports || !CSS.supports('aspect-ratio', '600 / 160')) {
+            this.container.style.height = Math.round(displayW * (this.viewHeight / this.viewWidth)) + 'px';
+          }
+          this.scaleRatio = displayW / this.viewWidth;
+          this.dpr = Math.max(2, Math.min(4, window.devicePixelRatio || 1));
+          this.canvas.width = Math.round(this.viewWidth * this.dpr);
+          this.canvas.height = Math.round(this.viewHeight * this.dpr);
+        }
+
+        togglePause() {
+          if (this.adjusting || !['intro', 'playing'].includes(this.state)) return;
+          this.stopRateChange();
+          this.paused = !this.paused;
+          this.sound.paused = this.paused;
+          this.sound.sync();
+          this.liveRate.hidden = this.paused;
+          this.pauseButton.setAttribute('aria-pressed', String(this.paused));
+          this.pauseButton.querySelector('span').textContent = this.paused ? '继续' : '暂停';
+          this.settings.hidden = !this.paused;
+          if (this.paused) {
+            this.controls.appendChild(this.settings);
+            this.cancelTouch();
+          } else {
+            document.getElementById('main-content').appendChild(this.settings);
+            this.lastTime = performance.now();
+            if (this.releaseDuck) this.handleDuckEnd();
+            this.releaseDuck = false;
+            this.pauseButton.blur();
+          }
+        }
+
+        bindEvents() {
+          this.paused = false;
+          this.controls = document.getElementById('controls');
+          this.pauseButton = document.getElementById('pause');
+          this.pauseButton.onclick = () => this.togglePause();
+          const isJumpKey = (e) => e.code === 'Space' || e.code === 'ArrowUp' || e.key === ' ';
+          const isDuckKey = (e) => e.code === 'ArrowDown';
+          const isInteractiveLink = (target) => target && target.closest && target.closest('a, button, input, textarea, .settings, #live-rate');
+
+          window.addEventListener('keydown', (e) => {
+            if ((e.code === 'KeyP' || e.key === 'p' || e.key === 'P') &&
+                !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing && !this.controls.hidden) {
+              e.preventDefault();
+              if (!e.repeat) this.togglePause();
+              return;
+            }
+            if (this.paused || isInteractiveLink(e.target) || this.adjusting) return;
+            if (isJumpKey(e) && e.repeat) { e.preventDefault(); return; }
+
+            if (isJumpKey(e)) {
+              e.preventDefault();
+              this.handleJumpInput();
+            } else if (isDuckKey(e)) {
+              if (this.state === 'playing') {
+                e.preventDefault();
+                this.handleDuckStart();
+              }
+            } else if (e.code === 'Enter' && this.state === 'crashed') {
+              e.preventDefault();
+              this.restart();
+            }
+          });
+
+          window.addEventListener('keyup', (e) => {
+            if (this.paused) {
+              if (isDuckKey(e)) this.releaseDuck = true;
+              return;
+            }
+            if (isJumpKey(e)) {
+              this.handleJumpRelease();
+            } else if (isDuckKey(e)) {
+              this.handleDuckEnd();
+            }
+          });
+
+          // 手机端全屏触摸控制（与原版 Chrome 手机端一致：点按屏幕任意非链接处起跳/开始/重开，下滑可快速下落并下蹲躲避翼龙）
+          let activeTouchId = null;
+          let touchStartY = 0;
+          let touchSwipedDown = false;
+          let jumpTimer = null;
+          let pendingJump = false;
+          this.cancelTouch = () => {
+            clearTimeout(jumpTimer);
+            if (touchSwipedDown) this.releaseDuck = true;
+            activeTouchId = null;
+            pendingJump = touchSwipedDown = false;
+          };
+
+          window.addEventListener('touchstart', (e) => {
+            if (this.paused || isInteractiveLink(e.target)) return;
+            if ((this.state === 'waiting' || this.state === 'crashed') &&
+                document.documentElement.scrollHeight > window.innerHeight && !e.target.closest('#runner-container')) return;
+            if (activeTouchId !== null || !e.changedTouches.length || this.adjusting) return;
+
+            // 游戏进行中或结束时在全屏任意处点按均可响应；初始断网页点按画布或空白区域均可启动
+            if (this.state !== 'waiting' || e.target.closest('#runner-container') || !e.target.closest('.suggestions-list')) {
+              e.preventDefault();
+              const t = e.changedTouches[0];
+              activeTouchId = t.identifier;
+              touchStartY = t.clientY;
+              touchSwipedDown = false;
+              pendingJump = this.state === 'playing' && !this.cat.jumping;
+              if (pendingJump) {
+                jumpTimer = setTimeout(() => {
+                  pendingJump = false;
+                  if (this.state === 'playing') this.handleJumpInput();
+                }, 75);
+              } else this.handleJumpInput();
+            }
+          }, { passive: false });
+
+          window.addEventListener('touchmove', (e) => {
+            if (activeTouchId === null || this.state !== 'playing') return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+              const t = e.changedTouches[i];
+              if (t.identifier === activeTouchId) {
+                const dy = t.clientY - touchStartY;
+                if (dy >= 24 && !touchSwipedDown) {
+                  touchSwipedDown = true;
+                  clearTimeout(jumpTimer);
+                  pendingJump = false;
+                  this.handleDuckStart();
+                }
+                if (this.state === 'playing') {
+                  e.preventDefault();
+                }
+                break;
+              }
+            }
+          }, { passive: false });
+
+          const endTouch = (e) => {
+            if (activeTouchId === null) return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+              if (e.changedTouches[i].identifier === activeTouchId) {
+                activeTouchId = null;
+                clearTimeout(jumpTimer);
+                if (pendingJump && e.type === 'touchend' && this.state === 'playing') this.handleJumpInput();
+                pendingJump = false;
+                if (touchSwipedDown) {
+                  this.handleDuckEnd();
+                  touchSwipedDown = false;
+                } else {
+                  this.handleJumpRelease();
+                }
+                break;
+              }
+            }
+          };
+          window.addEventListener('touchend', endTouch, { passive: true });
+          window.addEventListener('touchcancel', endTouch, { passive: true });
+
+          // 桌面端鼠标点击画布支持起跳 / 开始 / 重开
+          this.container.addEventListener('mousedown', (e) => {
+            if (this.paused || e.button !== 0 || isInteractiveLink(e.target)) return;
+            e.preventDefault();
+            this.handleJumpInput();
+          });
+          window.addEventListener('mouseup', (e) => {
+            if (this.paused || isInteractiveLink(e.target)) return;
+            this.handleJumpRelease();
+          });
+        }
+
+        handleJumpInput() {
+          if (this.state === 'waiting') {
+            // 首次按下空格：触发 Chrome 标志性原地起跳开场动画
+            this.settings.hidden = true;
+            this.controls.hidden = false;
+            this.sound.setRun(true);
+            window.scrollTo(0, 0);
+            this.state = 'intro';
+            this.startCatJump();
+            // 初始化天上的两朵云，呼应参考图构图
+            this.clouds = [
+              { x: 210, y: 34, speed: 0.85 },
+              { x: 515, y: 66, speed: 0.72 }
+            ];
+            this.sound.playJump();
+          } else if (this.state === 'playing') {
+            if (!this.cat.jumping && !this.cat.ducking) {
+              this.startCatJump();
+              this.sound.playJump();
+            } else if (!this.cat.jumping && this.cat.ducking) {
+              this.cat.ducking = false;
+              this.startCatJump();
+              this.sound.playJump();
+            }
+          } else if (this.state === 'crashed') {
+            this.restart();
+          }
+        }
+
+        handleJumpRelease() {
+          if (this.cat.jumping && this.cat.vy < -5.2) {
+            this.cat.vy = -5.2;
+          }
+        }
+
+        handleDuckStart() {
+          if (this.cat.jumping) {
+            this.cat.speedDrop = true;
+            this.cat.vy = Math.max(this.cat.vy, 5.5);
+          } else {
+            this.cat.ducking = true;
+          }
+        }
+
+        handleDuckEnd() {
+          this.cat.speedDrop = false;
+          this.cat.ducking = false;
+        }
+
+        startCatJump() {
+          this.cat.jumping = true;
+          this.cat.isBlinking = false;
+          this.cat.vy = CONFIG.INITIAL_JUMP_VELOCITY - (this.speed * 0.08);
+          this.cat.reachedMinHeight = false;
+          this.cat.speedDrop = false;
+        }
+
+        restart() {
+          this.controls.hidden = false;
+          this.sound.setRun(true);
+          window.scrollTo(0, 0);
+          this.settings.hidden = true;
+          this.state = 'playing';
+          this.distanceRan = 0;
+          this.speed = CONFIG.INITIAL_SPEED;
+          this.obstacles = [];
+          this.spawnedCount = 0;
+          this.isFlashingScore = false;
+          this.flashTimer = 0;
+          this.flashIterations = 0;
+          this.lastMilestone = 0;
+
+          if (this.inverted) {
+            this.inverted = false;
+            document.body.classList.remove('inverted');
+            document.documentElement.classList.remove('inverted');
+          }
+          this.invertTimer = 0;
+          this.lastInvertTrigger = 0;
+
+          this.cat.jumping = false;
+          this.cat.ducking = false;
+          this.cat.speedDrop = false;
+          this.cat.vy = 0;
+          this.cat.y = this.cat.groundY;
+          this.cat.runFrame = 0;
+
+          if (this.clouds.length === 0) {
+            this.clouds = [
+              { x: 220, y: 36, speed: 0.85 },
+              { x: 500, y: 68, speed: 0.75 }
+            ];
+          }
+          this.spawnInitialObstacles();
+          this.sound.playJump();
+        }
+
+        spawnInitialObstacles() {
+          // 开局前两个障碍物依次出现左款眯眼表情包与右款豆豆眼表情包，完美还原参考图画面
+          this.obstacles.push(this.createEmojiCluster(['squint'], 'small', 340));
+          this.obstacles.push(this.createEmojiCluster(['dots'], 'small', 565));
+          this.spawnedCount = 2;
+        }
+
+        createEmojiCluster(types, sizeVariant, startX) {
+          const gap = -2; // 多表情包并排紧凑贴合
+          const items = types.map(t => {
+            if (sizeVariant === 'large') {
+              return t === 'squint' ? SPRITES.emojiSquintLarge : SPRITES.emojiDotsLarge;
+            }
+            return t === 'squint' ? SPRITES.emojiSquintSmall : SPRITES.emojiDotsSmall;
+          });
+          const singleW = items[0].width;
+          const singleH = items[0].height;
+          const totalW = items.length * singleW + (items.length - 1) * gap;
+          // 约 75% 在地平线上方、25% 跨在地平线下方，与参考图完全一致
+          const drawY = HORIZON_Y - Math.round(singleH * 0.76);
+
+          return {
+            kind: 'emoji',
+            items,
+            gap,
+            x: startX,
+            y: drawY,
+            width: totalW,
+            height: singleH,
+            minGap: this.computeMinGap(totalW)
+          };
+        }
+
+        createPterodactyl(startX) {
+          // 三种飞行高度（复刻 Chrome 原版）：
+          // 1. 低空 (HORIZON_Y - 30 = 108)：必须跳跃跨过
+          // 2. 中空 (HORIZON_Y - 47 = 91)：恰好撞到站立小猫头部，按 ↓ 键或手机下滑【下蹲趴跑】即可从下方安全钻过
+          // 3. 高空 (HORIZON_Y - 72 = 66)：高飞掠过头顶，不跳或下蹲均可直接通过
+          const heights = [HORIZON_Y - 30, HORIZON_Y - 47, HORIZON_Y - 72];
+          const y = heights[Math.floor(Math.random() * heights.length)];
+          const w = SPRITES.ptero1.width;
+          const h = SPRITES.ptero1.height;
+          return {
+            kind: 'ptero',
+            x: startX,
+            y,
+            width: w,
+            height: h,
+            wingTimer: 0,
+            wingFrame: 0,
+            speedOffset: (Math.random() > 0.5 ? 0.8 : -0.5),
+            minGap: this.computeMinGap(w) * 1.25
+          };
+        }
+
+        computeMinGap(width) {
+          const minGapBase = Math.round(width * this.speed * 0.42 + 125);
+          return minGapBase + Math.round(Math.random() * 145);
+        }
+
+        spawnNextObstacle() {
+          const currentScore = Math.floor(this.distanceRan * 0.025);
+          const startX = GAME_WIDTH + 30;
+
+          // 分数达到 280 分后，按 Chrome 原版机制刷新三高度飞行的像素翼龙（可用下蹲躲避中空翼龙）
+          if (currentScore >= 280 && Math.random() < 0.22) {
+            this.obstacles.push(this.createPterodactyl(startX));
+            this.spawnedCount++;
+            return;
+          }
+
+          // 表情包障碍物：随机组合两款地平线表情包（单个、双联排、高速时三联排，含标准与大号尺寸）
+          const sizeVariant = (currentScore > 120 && Math.random() < 0.36) ? 'large' : 'small';
+          let count = 1;
+          const roll = Math.random();
+          if (this.speed > 8.2 && roll > 0.78 && sizeVariant === 'small') {
+            count = 3;
+          } else if (this.speed > 6.6 && roll > 0.48) {
+            count = 2;
+          }
+
+          const types = [];
+          for (let i = 0; i < count; i++) {
+            types.push(Math.random() < 0.5 ? 'squint' : 'dots');
+          }
+          this.obstacles.push(this.createEmojiCluster(types, sizeVariant, startX));
+          this.spawnedCount++;
+        }
+
+        update(dt) {
+          const frameScale = Math.min(2.5, dt / (1000 / 60));
+
+          if (this.state === 'waiting') {
+            // 断网初始页：猫咪安静站立并偶尔眨眼
+            this.cat.blinkTimer += dt;
+            if (!this.cat.isBlinking && this.cat.blinkTimer >= this.cat.nextBlinkDelay) {
+              this.cat.isBlinking = true;
+              this.cat.blinkTimer = 0;
+            } else if (this.cat.isBlinking && this.cat.blinkTimer >= 150) {
+              this.cat.isBlinking = false;
+              this.cat.blinkTimer = 0;
+              this.cat.nextBlinkDelay = 2200 + Math.random() * 2800;
+            }
+            return;
+          }
+
+          if (this.state === 'intro') {
+            // 开场起跳与地平线铺展过渡
+            this.updateCatPhysics(frameScale);
+            this.horizonWidth = Math.min(GAME_WIDTH, this.horizonWidth + 24 * frameScale);
+
+            if (!this.cat.jumping && this.horizonWidth >= GAME_WIDTH) {
+              this.horizonWidth = GAME_WIDTH;
+              this.state = 'playing';
+              this.spawnInitialObstacles();
+            }
+            return;
+          }
+
+          if (this.state !== 'playing') {
+            return;
+          }
+
+          // 奔跑动画帧切换
+          this.cat.animTimer += dt;
+          const stepInterval = Math.max(48, 95 - this.speed * 3);
+          if (this.cat.animTimer >= stepInterval) {
+            this.cat.animTimer = 0;
+            this.cat.runFrame = this.cat.runFrame === 0 ? 1 : 0;
+          }
+
+          this.updateCatPhysics(frameScale);
+
+          // 速度递增
+          if (this.speed < CONFIG.MAX_SPEED) {
+            this.speed = Math.min(CONFIG.MAX_SPEED, this.speed + CONFIG.ACCELERATION * frameScale * 16);
+          }
+
+          // 距离与得分计算
+          this.distanceRan += this.speed * frameScale;
+          const score = Math.floor(this.distanceRan * 0.025);
+
+          // 每 100 分闪烁提示 + 音效
+          if (score > 0 && score % 100 === 0 && score !== this.lastMilestone) {
+            this.lastMilestone = score;
+            this.isFlashingScore = true;
+            this.flashScoreValue = score;
+            this.flashTimer = 0;
+            this.flashIterations = 0;
+            this.sound.playScore();
+          }
+
+          if (this.isFlashingScore) {
+            this.flashTimer += dt;
+            if (this.flashTimer >= 250) {
+              this.flashTimer = 0;
+              this.flashIterations++;
+              if (this.flashIterations >= 8) {
+                this.isFlashingScore = false;
+              }
+            }
+          }
+
+          // 每 700 分触发昼夜反转（复刻 Chrome 原版机制）
+          if (score > 0 && score % CONFIG.INVERT_DISTANCE === 0 && score !== this.lastInvertTrigger) {
+            this.lastInvertTrigger = score;
+            this.inverted = true;
+            this.invertTimer = 0;
+            this.moonPhase = (this.moonPhase + 1) % 7;
+            document.body.classList.add('inverted');
+            document.documentElement.classList.add('inverted');
+          }
+          if (this.inverted) {
+            this.invertTimer += dt;
+            this.moonX -= 0.25 * frameScale;
+            if (this.moonX < -30) this.moonX = GAME_WIDTH + 20;
+            this.stars.forEach(s => {
+              s.x -= 0.18 * frameScale;
+              if (s.x < -15) s.x = GAME_WIDTH + 15;
+            });
+            if (this.invertTimer >= CONFIG.INVERT_DURATION) {
+              this.inverted = false;
+              document.body.classList.remove('inverted');
+            document.documentElement.classList.remove('inverted');
+            }
+          }
+
+          // 云朵视差漂移
+          for (let i = this.clouds.length - 1; i >= 0; i--) {
+            const c = this.clouds[i];
+            c.x -= c.speed * (this.speed / CONFIG.INITIAL_SPEED) * frameScale;
+            if (c.x + SPRITES.cloud.width < -10) {
+              this.clouds.splice(i, 1);
+            }
+          }
+          if (
+            this.clouds.length < 3 &&
+            (this.clouds.length === 0 || (GAME_WIDTH - this.clouds[this.clouds.length - 1].x) > 190 + Math.random() * 160)
+          ) {
+            if (Math.random() < 0.03 * frameScale) {
+              this.clouds.push({
+                x: GAME_WIDTH + 10,
+                y: 26 + Math.random() * 52,
+                speed: 0.65 + Math.random() * 0.45
+              });
+            }
+          }
+
+          // 障碍物移动与刷新
+          for (let i = this.obstacles.length - 1; i >= 0; i--) {
+            const obs = this.obstacles[i];
+            const moveSpeed = obs.kind === 'ptero' ? (this.speed + obs.speedOffset) : this.speed;
+            obs.x -= moveSpeed * frameScale;
+
+            if (obs.kind === 'ptero') {
+              obs.wingTimer += dt;
+              if (obs.wingTimer >= 150) {
+                obs.wingTimer = 0;
+                obs.wingFrame = obs.wingFrame === 0 ? 1 : 0;
+              }
+            }
+
+            if (obs.x + obs.width < -30) {
+              this.obstacles.splice(i, 1);
+            }
+          }
+
+          if (this.obstacles.length === 0) {
+            this.spawnNextObstacle();
+          } else {
+            const lastObs = this.obstacles[this.obstacles.length - 1];
+            if (GAME_WIDTH - (lastObs.x + lastObs.width) >= lastObs.minGap) {
+              this.spawnNextObstacle();
+            }
+          }
+
+          // 碰撞检测
+          if (this.checkCollision()) {
+            this.handleCrash(score);
+          }
+        }
+
+        updateCatPhysics(frameScale) {
+          if (this.cat.jumping) {
+            const dropFactor = this.cat.speedDrop ? CONFIG.SPEED_DROP_COEFFICIENT : 1;
+            this.cat.y += this.cat.vy * frameScale * (this.cat.speedDrop ? 1.35 : 1);
+            this.cat.vy += CONFIG.GRAVITY * dropFactor * frameScale;
+
+            if (this.cat.y >= this.cat.groundY) {
+              this.cat.y = this.cat.groundY;
+              this.cat.vy = 0;
+              this.cat.jumping = false;
+              if (this.cat.speedDrop) {
+                this.cat.ducking = true;
+                this.cat.speedDrop = false;
+              }
+            }
+          }
+        }
+
+        checkCollision() {
+          // 紧凑合理的碰撞盒（站立猫 [103..137]，下蹲猫 [120..138]，中空翼龙 [96..112] 恰好命中站立猫头部而完美避开下蹲猫）
+          const catBox = this.cat.ducking && !this.cat.jumping
+            ? {
+                x: this.cat.x + 5,
+                y: this.cat.duckGroundY + 7,
+                w: 30,
+                h: 18
+              }
+            : {
+                x: this.cat.x + 6,
+                y: this.cat.y + 6,
+                w: 17,
+                h: 34
+              };
+
+          for (let i = 0; i < this.obstacles.length; i++) {
+            const obs = this.obstacles[i];
+            const padX = obs.kind === 'emoji' ? 4 : 6;
+            const padY = obs.kind === 'emoji' ? 4 : 5;
+            const obsBox = {
+              x: obs.x + padX,
+              y: obs.y + padY,
+              w: obs.width - padX * 2,
+              h: obs.height - padY * 2
+            };
+
+            if (
+              catBox.x < obsBox.x + obsBox.w &&
+              catBox.x + catBox.w > obsBox.x &&
+              catBox.y < obsBox.y + obsBox.h &&
+              catBox.y + catBox.h > obsBox.y
+            ) {
+              return true;
+            }
+          }
+          return false;
+        }
+
+        handleCrash(finalScore) {
+          this.stopRateChange();
+          this.state = 'crashed';
+          this.controls.hidden = true;
+          this.sound.setRun(false);
+          this.isFlashingScore = false;
+          this.settings.hidden = false;
+          this.cat.ducking = false;
+          this.sound.playCrash();
+          if (finalScore > this.highScore) {
+            this.highScore = finalScore;
+            this.saveHighScore(finalScore);
+          }
+          this.showRecord();
+        }
+
+        drawNightSky(ctx) {
+          if (!this.inverted) return;
+          ctx.save();
+          ctx.globalAlpha = 0.45;
+          ctx.fillStyle = '#535353';
+          // 像素小星星
+          this.stars.forEach(s => {
+            const sx = Math.round(s.x);
+            const sy = Math.round(s.y);
+            ctx.fillRect(sx + 3, sy, 2, 8);
+            ctx.fillRect(sx, sy + 3, 8, 2);
+          });
+          // 像素月亮
+          ctx.beginPath();
+          ctx.arc(this.moonX, 34, 10, 0, Math.PI * 2);
+          ctx.fill();
+          if (this.moonPhase !== 3) {
+            ctx.globalCompositeOperation = 'destination-out';
+            const offset = (this.moonPhase - 3) * 4.5;
+            ctx.beginPath();
+            ctx.arc(this.moonX + offset, 34, 9.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        drawScore(ctx) {
+          if (this.state === 'waiting' && !this.portrait) return;
+
+          const currentScore = Math.min(99999, Math.floor(this.distanceRan * 0.025));
+          const displayNum = Math.min(99999, this.isFlashingScore ? this.flashScoreValue : currentScore);
+          const scoreStr = ('00000' + displayNum).slice(-5);
+          const hiStr = ('00000' + Math.min(99999, this.highScore)).slice(-5);
+
+          const pixelSize = Math.min(2.25, Math.max(1.45, 1.25 / this.scaleRatio));
+          const spacing = 2.4;
+          const y = 14;
+
+          // 始终保持参考图中的 HI 00000 00000 布局与逻辑
+          const hiFull = 'HI ' + hiStr;
+          const rightScoreX = this.viewWidth - (5 * (7 * pixelSize + spacing)) - 6;
+          const hiX = rightScoreX - (8 * (7 * pixelSize + spacing)) - 8;
+
+          drawPixelText(ctx, hiFull, hiX, y, pixelSize, '#6e6e6e', spacing);
+
+          // 100 分里程碑闪烁效果
+          const hideCurrent = this.isFlashingScore && (this.flashIterations % 2 === 1);
+          if (!hideCurrent) {
+            drawPixelText(ctx, scoreStr, rightScoreX, y, pixelSize, '#535353', spacing);
+          }
+        }
+
+        render() {
+          const ctx = this.ctx;
+          ctx.save();
+          ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+          ctx.clearRect(0, 0, this.viewWidth, this.viewHeight);
+
+          // 1. 夜晚星空与月相
+          ctx.translate(0, this.skySpace * 0.3);
+          this.drawNightSky(ctx);
+
+          // 2. 云朵（仅开始后显示，与 Chrome 初始断网页一致）
+          if (this.state !== 'waiting') {
+            for (let i = 0; i < this.clouds.length; i++) {
+              const c = this.clouds[i];
+              drawSprite(ctx, SPRITES.cloud, c.x, c.y);
+            }
+          }
+
+          if (this.state === 'waiting' && this.portrait) {
+            drawSprite(ctx, SPRITES.cloud, 108, 30);
+            drawSprite(ctx, SPRITES.cloud, 360, 68);
+          }
+          ctx.translate(0, this.skySpace * 0.7);
+
+          // 3. 地平线（初始断网页仅在猫咪脚下保留短横线，按空格起跳时平滑展开至全宽）
+          ctx.fillStyle = '#262626';
+          if (this.state === 'waiting') {
+            ctx.fillRect(14, HORIZON_Y, 50, 1.6);
+          } else {
+            ctx.fillRect(0, HORIZON_Y, this.horizonWidth, 1.6);
+          }
+
+          // 4. 障碍物（两款不同表情包 & 高分翼龙）
+          for (let i = 0; i < this.obstacles.length; i++) {
+            const obs = this.obstacles[i];
+            if (obs.kind === 'emoji') {
+              let offsetX = 0;
+              for (let j = 0; j < obs.items.length; j++) {
+                const sp = obs.items[j];
+                drawSprite(ctx, sp, obs.x + offsetX, obs.y);
+                offsetX += sp.width + obs.gap;
+              }
+            } else if (obs.kind === 'ptero') {
+              const sp = obs.wingFrame === 0 ? SPRITES.ptero1 : SPRITES.ptero2;
+              drawSprite(ctx, sp, obs.x, obs.y);
+            }
+          }
+
+          // 5. 主角小猫（白色实心填充自动遮挡穿过腿部的地平线，与参考图一致）
+          let catSprite = SPRITES.catIdle;
+          let drawX = this.cat.x;
+          let drawY = this.cat.y;
+
+          if (this.state === 'crashed') {
+            catSprite = SPRITES.catCrash;
+          } else if (this.cat.jumping) {
+            catSprite = SPRITES.catJump;
+          } else if (this.state === 'waiting') {
+            catSprite = this.cat.isBlinking ? SPRITES.catBlink : SPRITES.catIdle;
+          } else if (this.cat.ducking) {
+            catSprite = this.cat.runFrame === 0 ? SPRITES.catDuck1 : SPRITES.catDuck2;
+            drawY = this.cat.duckGroundY;
+          } else {
+            catSprite = this.cat.runFrame === 0 ? SPRITES.catRun1 : SPRITES.catRun2;
+          }
+          drawSprite(ctx, catSprite, drawX, drawY);
+
+          // 6. 右上角计分板
+          ctx.translate(0, -this.skySpace);
+          this.drawScore(ctx);
+
+          // 7. 碰撞结束界面（复刻 Chrome 原版 GAME OVER 像素字与刷新图标按钮）
+          if (this.state === 'crashed') {
+            const goText = 'GAME OVER';
+            const px = 2.0;
+            const spacing = 5.5;
+            const totalW = goText.length * (7 * px + spacing) - spacing;
+            ctx.translate(0, this.skySpace / 2);
+            const goX = (this.viewWidth - totalW) / 2;
+            drawPixelText(ctx, goText, goX, 46, px, '#535353', spacing);
+            drawSprite(ctx, SPRITES.restart, (this.viewWidth - SPRITES.restart.width) / 2, 76);
+          }
+
+          ctx.restore();
+        }
+
+        loop(now) {
+          if (this.paused) {
+            requestAnimationFrame((t) => this.loop(t));
+            return;
+          }
+          const dt = Math.min(50, Math.max(0, now - this.lastTime));
+          this.lastTime = now;
+
+          // 时间缩放同时影响物理、计分和障碍。每个子步最多一帧，避免高速漏判。
+          let remaining = dt * (this.state === 'waiting' ? 1 : this.multiplier);
+          while (remaining > 0.00001) {
+            const step = Math.min(1000 / 60, remaining);
+            this.update(step);
+            remaining -= step;
+          }
+          this.render();
+
+          requestAnimationFrame((t) => this.loop(t));
+        }
+      }
+
+      const canvas = document.getElementById('runner-canvas');
+      const container = document.getElementById('runner-container');
+      const root = document.documentElement;
+      root.classList.add('booting');
+      try {
+        const game = new MomentsRunner(canvas, container);
+        game.render();
+        root.classList.add('ready');
+      } catch (err) {
+        document.getElementById('boot-message').textContent = '游戏画面初始化失败，请用最新版浏览器打开游戏网页。';
+        console.error(err);
+      } finally {
+        root.classList.remove('booting');
+      }
+    })();
+  </script>
+</body>
+</html>
