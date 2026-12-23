@@ -309,8 +309,8 @@
       #controls .settings { margin:0; }
       .hint { margin-top:7px; }
     }
-    @media (max-width:600px) and (orientation:portrait) and (max-height:660px) {
-      .interstitial-wrapper { margin-top:8px; padding-bottom:8px; }
+    @media (max-width:600px) and (orientation:portrait) and (max-height:740px) {
+      .interstitial-wrapper { margin-top:clamp(8px, calc(40vh - 240px), 55px); padding-bottom:8px; }
       #main-content { margin-top:16px; }
       .suggestions-list { line-height:1.6; margin-bottom:12px; }
       .settings { margin-top:12px; row-gap:0; }
@@ -323,6 +323,20 @@
     #audio-help:not([hidden]) {
       display:block; margin:10px 0; padding:8px 12px; border:1px solid #dadce0;
       background:white; color:#3c4043; font-size:13px; border-radius:12px; cursor:pointer;
+    }
+    .modes { display:flex; align-items:center; gap:10px; flex-basis:100%; margin-bottom:4px; }
+    .modes div { display:flex; background:#f1f3f4; border-radius:24px; padding:3px; }
+    .modes button { min-width:76px; min-height:36px; border-radius:20px; }
+    .modes button[aria-pressed=true] {
+      background:white; color:#202124; font-weight:600; box-shadow:0 1px 3px #20212426;
+    }
+    #controls .modes { display:none; }
+    @media (orientation:landscape) and (max-height:520px) {
+      #main-content > .settings { column-gap:8px; row-gap:2px; }
+      .modes { flex-basis:auto; margin:0; }
+      .modes span, #main-content .speed-label, #main-content .hint { display:none; }
+      .modes button { min-width:64px; }
+      .record { gap:4px; }
     }
   </style>
 </head>
@@ -372,6 +386,13 @@
       </ul>
       <div class="error-code">MOMENTS_PROBE_<wbr>FINISHED_NO_INTERNET</div>
       <div class="settings" id="settings">
+        <div class="modes">
+          <span>模式</span>
+          <div role="group" aria-label="游戏模式">
+            <button type="button" data-mode="ramp" aria-pressed="true" title="起跑后逐渐加速">递增模式</button>
+            <button type="button" data-mode="steady" aria-pressed="false" title="保持所选速度，可随时手动调速">持久模式</button>
+          </div>
+        </div>
         <div>
           <div class="speed"><span class="speed-label">速度</span>
             <div class="dial" id="dial" role="group" aria-label="游戏速度" aria-describedby="tip">
@@ -1486,7 +1507,7 @@
             isBlinking: false
           };
 
-          this.speed = CONFIG.INITIAL_SPEED;
+          this.progressSpeed = this.speed = CONFIG.INITIAL_SPEED;
           this.clouds = [];
           this.obstacles = [];
           this.spawnedCount = 0;
@@ -1513,6 +1534,22 @@
 
         bindSettings() {
           this.settings = document.getElementById('settings');
+          const modes = Array.from(this.settings.querySelectorAll('[data-mode]'));
+          const selectMode = value => {
+            this.mode = value === 'steady' ? 'steady' : 'ramp';
+            modes.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.mode === this.mode)));
+          };
+          let savedMode;
+          try { savedMode = localStorage.getItem('moments_runner_mode'); } catch (_) {}
+          selectMode(savedMode);
+          modes.forEach(btn => {
+            btn.onclick = () => {
+              if (this.state !== 'waiting' && this.state !== 'crashed') return;
+              selectMode(btn.dataset.mode);
+              btn.blur();
+              try { localStorage.setItem('moments_runner_mode', this.mode); } catch (_) {}
+            };
+          });
           const dial = document.getElementById('dial');
           const buttons = Array.from(dial.querySelectorAll('button'));
           const wheel = dial.querySelector('.wheel');
@@ -1910,7 +1947,7 @@
           this.settings.hidden = true;
           this.state = 'playing';
           this.distanceRan = 0;
-          this.speed = CONFIG.INITIAL_SPEED;
+          this.progressSpeed = this.speed = CONFIG.INITIAL_SPEED;
           this.obstacles = [];
           this.spawnedCount = 0;
           this.isFlashingScore = false;
@@ -2018,9 +2055,9 @@
           const sizeVariant = (currentScore > 120 && Math.random() < 0.36) ? 'large' : 'small';
           let count = 1;
           const roll = Math.random();
-          if (this.speed > 8.2 && roll > 0.78 && sizeVariant === 'small') {
+          if (this.progressSpeed > 8.2 && roll > 0.78 && sizeVariant === 'small') {
             count = 3;
-          } else if (this.speed > 6.6 && roll > 0.48) {
+          } else if (this.progressSpeed > 6.6 && roll > 0.48) {
             count = 2;
           }
 
@@ -2076,10 +2113,9 @@
 
           this.updateCatPhysics(frameScale);
 
-          // 速度递增
-          if (this.speed < CONFIG.MAX_SPEED) {
-            this.speed = Math.min(CONFIG.MAX_SPEED, this.speed + CONFIG.ACCELERATION * frameScale * 16);
-          }
+          // 两种模式沿用相同的连排解锁进度。倍率统一由 loop 缩放游戏时间。
+          this.progressSpeed = Math.min(CONFIG.MAX_SPEED, this.progressSpeed + CONFIG.ACCELERATION * frameScale * 16);
+          this.speed = this.mode === 'steady' ? CONFIG.INITIAL_SPEED : this.progressSpeed;
 
           // 距离与得分计算
           this.distanceRan += this.speed * frameScale;
