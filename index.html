@@ -238,7 +238,8 @@
     }
     #live-rate button.active { background:#3c4043; color:white; }
     #live-rate span { width:46px; text-align:center; pointer-events:none; }
-    .suggestions-list a { display:inline-block; vertical-align:top; text-wrap:balance; }
+    .suggestions-list li:last-child { text-wrap:balance; }
+    .suggestions-list a { display:inline; }
     #sound {
       width:44px; height:44px; border:0; border-radius:50%; padding:0;
       color:#50565c; background:#f1f3f4; cursor:pointer;
@@ -423,42 +424,66 @@
           this.button = document.getElementById('sound');
           this.help = document.getElementById('audio-help');
           this.help.onclick = () => {
-            this.requestMusicSession();
             this.help.blur();
-            this.unlock();
-            this.sync();
+            this.activateSound(true);
           };
           this.button.onclick = () => {
             this.button.blur();
             this.muted = !this.muted;
             try { localStorage.setItem('moments_runner_muted', this.muted ? '1' : '0'); } catch (_) {}
             this.display();
-            if (!this.muted) this.requestMusicSession();
             if (!this.muted && !this.paused) {
               this.playing = true;
-              this.unlock();
-            }
-            this.sync();
+              this.activateSound(true);
+            } else this.sync();
           };
           this.display();
-          // 部分手机在 touchstart 尚未授予播放权限，必须在手势结束时重试。
-          const recover = () => {
-            if (this.playing && !this.paused && !this.muted && !document.hidden) {
-              this.unlock();
-              this.sync();
-            }
-          };
+          this.wechat = /MicroMessenger/i.test(navigator.userAgent);
+          this.needsGesture = true;
+          // 微信允许时直接播放，否则在第一次有效手势中重新建立声音输出。
+          if (this.wechat && !this.muted) {
+            this.playing = true;
+            this.sync();
+            document.addEventListener('WeixinJSBridgeReady', () => {
+              if (this.needsGesture && this.playing && !this.source) this.sync();
+            });
+          }
           ['touchend', 'pointerup', 'click', 'keydown'].forEach(type => {
             window.addEventListener(type, e => {
-              if (e.target && (this.button.contains(e.target) || this.help.contains(e.target))) return;
-              if (!this.ctx || this.ctx.state !== 'running' || !this.source) recover();
+              if (e.target && (this.button.contains(e.target) || this.help.contains(e.target) ||
+                  guideLink.contains(e.target))) return;
+              if (!this.playing || this.paused || this.muted || document.hidden) return;
+              if (this.needsGesture || !this.ctx || this.ctx.state !== 'running' || !this.source) {
+                this.activateSound(this.needsGesture);
+              }
             }, true);
           });
-          document.addEventListener('visibilitychange', () => this.sync());
+          document.addEventListener('visibilitychange', () => {
+            if (document.hidden) this.needsGesture = true;
+            this.sync();
+          });
           window.addEventListener('pageshow', () => this.sync());
         }
+        activateSound(refresh) {
+          if (this.muted || this.paused || !this.playing || document.hidden) return;
+          this.requestMusicSession();
+          if (refresh) {
+            this.primed = false;
+            this.stopLoop();
+          }
+          this.unlock();
+          this.sync();
+          this.needsGesture = !this.source;
+        }
+        stopLoop() {
+          clearTimeout(this.clockCheck);
+          if (!this.source) return;
+          this.offset = (this.offset + this.ctx.currentTime - this.started) % this.buffer.duration;
+          const old = this.source;
+          this.source = null;
+          try { old.stop(); old.disconnect(); } catch (_) {}
+        }
         requestMusicSession() {
-          // 仅当用户明确点按开声或重试时请求媒体播放模式。
           try {
             if (navigator.audioSession && navigator.audioSession.type === 'auto') {
               navigator.audioSession.type = 'playback';
@@ -468,6 +493,7 @@
         }
         blocked() {
           if (this.muted || !this.playing || this.paused || document.hidden) return;
+          this.needsGesture = true;
           this.help.hidden = false;
           this.help.textContent = this.ctx ? '声音未启动，点此重试' : '音频不可用，请用浏览器打开网页或点此重试';
         }
@@ -517,7 +543,7 @@
               if (attempt && attempt.catch) attempt.catch(() => {
                 if (this.ctx.state !== 'running') this.blocked();
               });
-            } else this.help.hidden = true;
+            }
             return true;
           } catch (_) { return false; }
         }
@@ -560,15 +586,11 @@
               this.mediaSession = false;
             }
             clearTimeout(this.checkAudio);
-            if (this.source) {
-              this.offset = (this.offset + this.ctx.currentTime - this.started) % this.buffer.duration;
-              this.source.stop();
-              this.source.disconnect();
-              this.source = null;
-            }
+            this.stopLoop();
             if (!this.playing) this.offset = 0;
             return;
           }
+          if (!this.needsGesture || this.wechat) this.requestMusicSession();
           if (!this.ensureContext()) { this.blocked(); return; }
           if (this.source || this.ctx.state !== 'running') return;
           if (!this.buffer) this.buffer = this.makeLoop();
@@ -578,9 +600,23 @@
           this.source.connect(this.master);
           this.started = this.ctx.currentTime;
           this.source.start(this.started, this.offset);
+          this.help.hidden = true;
+          // running 并不保证音频时钟已推进。
+          const active = this.source;
+          this.clockCheck = setTimeout(() => {
+            if (active === this.source && this.ctx.currentTime <= this.started + 0.01) {
+              this.needsGesture = true;
+              this.blocked();
+            }
+          }, 650);
         }
         setRun(active) {
           this.playing = active;
+          if (active && !this.muted) {
+            this.needsGesture = true;
+            this.requestMusicSession();
+            this.unlock();
+          }
           this.sync();
           const parent = document.getElementById(active ? 'controls' : 'main-content');
           parent.insertBefore(this.button, parent.firstChild);
@@ -1654,7 +1690,8 @@
           this.stopRateChange();
           this.paused = !this.paused;
           this.sound.paused = this.paused;
-          this.sound.sync();
+          if (this.paused || this.sound.muted) this.sound.sync();
+          else this.sound.activateSound(false);
           this.liveRate.hidden = this.paused;
           this.pauseButton.setAttribute('aria-pressed', String(this.paused));
           this.pauseButton.querySelector('span').textContent = this.paused ? '继续' : '暂停';
@@ -1730,7 +1767,7 @@
           };
 
           window.addEventListener('touchstart', (e) => {
-            if (this.paused || isInteractiveLink(e.target)) return;
+            if (this.paused || isInteractiveLink(e.target) || e.target.closest('.suggestions-list li:last-child')) return;
             if ((this.state === 'waiting' || this.state === 'crashed') &&
                 document.documentElement.scrollHeight > window.innerHeight && !e.target.closest('#runner-container')) return;
             if (activeTouchId !== null || !e.changedTouches.length || this.adjusting) return;
