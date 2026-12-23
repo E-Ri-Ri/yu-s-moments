@@ -1766,27 +1766,31 @@
             pendingJump = touchSwipedDown = false;
           };
 
-          window.addEventListener('touchstart', (e) => {
-            if (this.paused || isInteractiveLink(e.target) || e.target.closest('.suggestions-list li:last-child')) return;
-            if ((this.state === 'waiting' || this.state === 'crashed') &&
-                document.documentElement.scrollHeight > window.innerHeight && !e.target.closest('#runner-container')) return;
-            if (activeTouchId !== null || !e.changedTouches.length || this.adjusting) return;
-
-            // 游戏进行中或结束时在全屏任意处点按均可响应；初始断网页点按画布或空白区域均可启动
-            if (this.state !== 'waiting' || e.target.closest('#runner-container') || !e.target.closest('.suggestions-list')) {
-              e.preventDefault();
-              const t = e.changedTouches[0];
-              activeTouchId = t.identifier;
-              touchStartY = t.clientY;
-              touchSwipedDown = false;
-              pendingJump = this.state === 'playing' && !this.cat.jumping;
-              if (pendingJump) {
-                jumpTimer = setTimeout(() => {
-                  pendingJump = false;
-                  if (this.state === 'playing') this.handleJumpInput();
-                }, 75);
-              } else this.handleJumpInput();
+          // 页面可滚动时，让浏览器区分轻点和滚动；链接和控件保留原生操作。
+          const scrollableArea = target => (this.state === 'waiting' || this.state === 'crashed') &&
+            document.documentElement.scrollHeight > window.innerHeight && !target.closest('#runner-container');
+          document.getElementById('main-frame-error').addEventListener('click', e => {
+            if (!this.paused && !this.adjusting && !isInteractiveLink(e.target) && scrollableArea(e.target)) {
+              this.handleJumpInput();
+              this.handleJumpRelease();
             }
+          });
+
+          window.addEventListener('touchstart', (e) => {
+            if (this.paused || isInteractiveLink(e.target) || scrollableArea(e.target)) return;
+            if (activeTouchId !== null || !e.changedTouches.length || this.adjusting) return;
+            e.preventDefault();
+            const t = e.changedTouches[0];
+            activeTouchId = t.identifier;
+            touchStartY = t.clientY;
+            touchSwipedDown = false;
+            pendingJump = this.state === 'playing' && !this.cat.jumping;
+            if (pendingJump) {
+              jumpTimer = setTimeout(() => {
+                pendingJump = false;
+                if (this.state === 'playing') this.handleJumpInput();
+              }, 75);
+            } else this.handleJumpInput();
           }, { passive: false });
 
           window.addEventListener('touchmove', (e) => {
